@@ -1,0 +1,6 @@
+{
+  "name": "Averon",
+  "description": "Averon is a real-time, offline-capable PWA dashboard for tracking event operations, bar fulfillment, point-of-sale cash management, and team productivity across roles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

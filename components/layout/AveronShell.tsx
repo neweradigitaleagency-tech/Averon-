@@ -1,0 +1,877 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  Activity,
+  AlertTriangle,
+  Archive,
+  BarChart3,
+  Bell,
+  Calendar,
+  ChevronDown,
+  ClipboardCheck,
+  ClipboardList,
+  CloudOff,
+  Compass,
+  CreditCard,
+  LayoutDashboard,
+  Megaphone,
+  Menu,
+  MessageSquare,
+  Moon,
+  Package,
+  PanelLeftClose,
+  PanelLeftOpen,
+  RefreshCw,
+  Settings,
+  ShoppingBag,
+  Store,
+  Sun,
+  User,
+  Users,
+  Wallet,
+  Wifi,
+  Wine,
+  X,
+} from 'lucide-react';
+import { Role } from '@/types/averon';
+import { useAveron } from '@/lib/averon-store';
+import { PWAInstallButton } from '@/components/pwa/PWAInstallButton';
+import { AveronLogo } from '@/components/brand/AveronLogo';
+import { cn } from '@/lib/utils';
+
+export interface NavItem {
+  id: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  badge?: number;
+}
+
+export interface NavSection {
+  title: string;
+  items: NavItem[];
+}
+
+export function getRoleNavigation(
+  role: Role,
+  unreadNotifications: number,
+  pendingOrdersCount: number,
+  staffActiveTasks = 0,
+  staffUnreadAnnouncements = 0,
+  openIssuesCount = 0,
+  unreadMessagesCount = 0
+): NavSection[] {
+  const personal: NavSection = {
+    title: 'Personal',
+    items: [
+      { id: 'notifications', label: 'Notifications', icon: Bell, badge: unreadNotifications },
+      { id: 'account', label: 'My Profile', icon: User },
+      { id: 'settings', label: 'Settings', icon: Settings },
+    ],
+  };
+
+  if (role === 'cashier') {
+    return [
+      {
+        title: 'Workspace',
+        items: [
+          { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+          { id: 'pos', label: 'Point of Sale', icon: ShoppingBag },
+          { id: 'catalog', label: 'Catalog', icon: Package },
+          { id: 'transactions', label: 'Transactions', icon: CreditCard },
+        ],
+      },
+      {
+        title: 'Cash Management',
+        items: [
+          { id: 'cash_register', label: 'Cash Register', icon: Wallet },
+          { id: 'cash_history', label: 'Cash History', icon: Archive },
+        ],
+      },
+      personal,
+    ];
+  }
+
+  if (role === 'owner') {
+    return [
+      {
+        title: 'Overview',
+        items: [
+          { id: 'dashboard', label: 'General Metrics', icon: LayoutDashboard },
+          { id: 'events_bars', label: 'Events & Bars', icon: Store },
+          { id: 'sales', label: 'Sales & Ledger', icon: CreditCard },
+        ],
+      },
+      {
+        title: 'Event Operations',
+        items: [
+          { id: 'spaces', label: 'Event Spaces', icon: Compass },
+          { id: 'tasks', label: 'Tasks', icon: ClipboardList },
+          { id: 'messages', label: 'Communication', icon: MessageSquare, badge: unreadMessagesCount },
+          { id: 'issues', label: 'Issues & Reports', icon: AlertTriangle, badge: openIssuesCount },
+        ],
+      },
+      {
+        title: 'Organization',
+        items: [
+          { id: 'team', label: 'Team & Roles', icon: Users },
+          { id: 'catalog', label: 'Products & Prices', icon: Package },
+          { id: 'reports', label: 'Stock & Reports', icon: BarChart3 },
+        ],
+      },
+      personal,
+    ];
+  }
+
+  if (role === 'manager') {
+    return [
+      {
+        title: 'Operations',
+        items: [
+          { id: 'dashboard', label: 'Operations', icon: Activity },
+          { id: 'bars_teams', label: 'Bars & Teams', icon: Users },
+          { id: 'orders_refunds', label: 'Orders & Refunds', icon: CreditCard },
+        ],
+      },
+      {
+        title: 'Coordination',
+        items: [
+          { id: 'staff_mgmt', label: 'Staff', icon: Users },
+          { id: 'tasks', label: 'Tasks', icon: ClipboardList },
+          { id: 'messages', label: 'Communication', icon: MessageSquare, badge: unreadMessagesCount },
+          { id: 'issues', label: 'Issues & Reports', icon: AlertTriangle, badge: openIssuesCount },
+          { id: 'spaces', label: 'Venue Map', icon: Compass },
+        ],
+      },
+      {
+        title: 'Supervision',
+        items: [
+          { id: 'stock', label: 'Stock Approvals', icon: Package },
+          { id: 'incidents', label: 'Incidents & Closure', icon: AlertTriangle },
+        ],
+      },
+      personal,
+    ];
+  }
+
+  if (role === 'bartender') {
+    return [
+      {
+        title: 'Bar Station',
+        items: [
+          { id: 'queue', label: 'Bar Queue', icon: Wine, badge: pendingOrdersCount },
+          { id: 'stock', label: 'Bar Stock', icon: Package },
+          { id: 'history', label: 'Prepared History', icon: ClipboardCheck },
+        ],
+      },
+      personal,
+    ];
+  }
+
+  // Staff workspace preserving existing 6 items + Team Messages
+  return [
+    {
+      title: 'Staff Workspace',
+      items: [
+        { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { id: 'tasks', label: 'My Tasks', icon: ClipboardList, badge: staffActiveTasks },
+        { id: 'event_info', label: 'Event Information', icon: Calendar },
+        { id: 'announcements', label: 'Announcements', icon: Megaphone, badge: staffUnreadAnnouncements },
+        { id: 'messages', label: 'Messages', icon: MessageSquare, badge: unreadMessagesCount },
+      ],
+    },
+    {
+      title: 'Account',
+      items: [
+        { id: 'profile', label: 'My Profile', icon: User },
+        { id: 'settings', label: 'Settings', icon: Settings },
+      ],
+    },
+  ];
+}
+
+const ROLE_OPTIONS: { value: Role; label: string }[] = [
+  { value: 'owner', label: 'Owner' },
+  { value: 'manager', label: 'Event Manager' },
+  { value: 'cashier', label: 'Cashier' },
+  { value: 'bartender', label: 'Bartender' },
+  { value: 'staff', label: 'Staff' },
+];
+
+interface AveronShellProps {
+  activeTab: string;
+  onSelectTab: (tabId: string) => void;
+  pageTitle: string;
+  isDark: boolean;
+  onToggleDark: () => void;
+  onOpenOnboarding?: () => void;
+  children: React.ReactNode;
+}
+
+export function AveronShell({
+  activeTab,
+  onSelectTab,
+  pageTitle,
+  isDark,
+  onToggleDark,
+  onOpenOnboarding,
+  children,
+}: AveronShellProps) {
+  const {
+    state,
+    setActiveRole,
+    setActiveEventId,
+    effectiveOnline,
+    syncNow,
+    isSyncing,
+    toasts,
+    dismissToast,
+  } = useAveron();
+
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // ADR-SHR-04 — infobulle du rail replié (comportement ChatGPT) : la
+  // sidebar desktop est en `overflow-hidden` pendant l'animation de
+  // largeur, une infobulle interne serait donc rognée. Elle est rendue
+  // en portail, à droite du bouton survolé/focalisé, après 280 ms au
+  // survol (immédiate au clavier). Le fondu est en CSS pur
+  // (`.neda-rail-tooltip`, globals.css) : transform + opacity seuls.
+  const [railTip, setRailTip] = React.useState<{
+    label: string;
+    x: number;
+    y: number;
+    immediate: boolean;
+  } | null>(null);
+  const showRailTip =
+    (label: string) =>
+    (event: React.SyntheticEvent<HTMLElement>) => {
+      if (!collapsed) return;
+      const rect = event.currentTarget.getBoundingClientRect();
+      setRailTip({
+        label,
+        x: rect.right + 10,
+        y: rect.top + rect.height / 2,
+        immediate: event.type === 'focus',
+      });
+    };
+  const hideRailTip = () => setRailTip(null);
+  const onToggleCollapse = () => setCollapsed((prev) => !prev);
+  const handleToggleCollapse = () => {
+    hideRailTip();
+    onToggleCollapse();
+  };
+
+  const currentActor = state.team.find((m) => m.role === state.activeRole) || state.team[0];
+
+  const unreadNotifs = state.notifications.filter((n) => {
+    if (!n.targetRoles.includes(state.activeRole)) return false;
+    if (n.targetMemberIds && currentActor && !n.targetMemberIds.includes(currentActor.id)) {
+      return false;
+    }
+    return !n.read && !(currentActor && n.readByIds?.includes(currentActor.id));
+  }).length;
+
+  const openIssuesCount = state.operationalIssues.filter(
+    (i) => i.eventId === state.activeEventId && (i.status === 'Open' || i.status === 'In Progress')
+  ).length;
+
+  const visibleConversationIds = new Set(
+    state.conversations
+      .filter((c) => {
+        if (c.eventId !== state.activeEventId || !currentActor) return false;
+        if (c.type === 'management' && state.activeRole !== 'owner' && state.activeRole !== 'manager') {
+          return false;
+        }
+        return c.participantIds.includes(currentActor.id) || state.activeRole === 'owner';
+      })
+      .map((c) => c.id)
+  );
+
+  const unreadMessagesCount = currentActor
+    ? state.messages.filter(
+        (m) =>
+          visibleConversationIds.has(m.conversationId) &&
+          m.senderId !== currentActor.id &&
+          !m.readByIds.includes(currentActor.id)
+      ).length
+    : 0;
+
+  const pendingBarOrders = state.orders.filter(
+    (o) =>
+      o.eventId === state.activeEventId &&
+      o.paymentStatus === 'Completed' &&
+      (o.fulfillmentStatus === 'Pending' ||
+        o.fulfillmentStatus === 'Accepted' ||
+        o.fulfillmentStatus === 'Preparing')
+  ).length;
+
+  const staffMember = state.team.find((m) => m.role === 'staff');
+  const staffActiveTasks = staffMember
+    ? state.staffTasks.filter(
+        (t) =>
+          t.eventId === state.activeEventId &&
+          t.assignedToIds.includes(staffMember.id) &&
+          (t.status === 'Pending' || t.status === 'In Progress')
+      ).length
+    : 0;
+  const staffUnreadAnnouncements = staffMember
+    ? state.announcements.filter(
+        (a) =>
+          a.eventId === state.activeEventId && !a.readByIds.includes(staffMember.id)
+      ).length
+    : 0;
+
+  const sections = getRoleNavigation(
+    state.activeRole,
+    unreadNotifs,
+    pendingBarOrders,
+    staffActiveTasks,
+    staffUnreadAnnouncements,
+    openIssuesCount,
+    unreadMessagesCount
+  );
+  const allFlatItems = sections.flatMap((s) => s.items);
+  const primaryMobileTabs = allFlatItems.slice(0, 4);
+  const queuedCount = state.syncQueue.filter((q) => q.status === 'queued').length;
+
+  // Escape key closes mobile drawer
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const roleLabel = ROLE_OPTIONS.find((r) => r.value === state.activeRole)?.label || 'Owner';
+
+  return (
+    <div className="min-h-screen bg-[#f5f6f8] text-slate-900 dark:bg-black dark:text-slate-100">
+      <div className="mx-auto flex min-h-screen max-w-[1600px] gap-0 lg:gap-5 lg:p-4">
+        {/* Desktop & Tablet Sidebar */}
+        <aside
+          aria-label="Primary Workspace Navigation"
+          className={cn(
+            'hidden lg:flex flex-col justify-between overflow-hidden rounded-3xl border border-slate-200/80 bg-white transition-[width,padding] duration-200 ease-out dark:border-slate-800 dark:bg-slate-900 sticky top-4 h-[calc(100vh-2rem)] shrink-0',
+            collapsed ? 'w-[76px] p-3' : 'w-[252px] p-4'
+          )}
+        >
+          <div className="flex flex-col min-h-0 flex-1">
+            {/* Brand Header */}
+            <div
+              className={cn(
+                'flex items-center gap-2 pb-4',
+                collapsed ? 'flex-col justify-center' : 'justify-between px-1.5'
+              )}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                {collapsed ? (
+                  <button
+                    type="button"
+                    onClick={handleToggleCollapse}
+                    onMouseEnter={showRailTip('Expand sidebar')}
+                    onMouseLeave={hideRailTip}
+                    onFocus={showRailTip('Expand sidebar')}
+                    onBlur={hideRailTip}
+                    aria-label="Expand sidebar"
+                    className="group relative flex h-10 w-10 items-center justify-center rounded-xl transition-transform hover:scale-[1.03]"
+                  >
+                    <span className="transition-opacity duration-150 group-hover:opacity-0 group-focus-visible:opacity-0">
+                      <AveronLogo variant="icon" />
+                    </span>
+                    <span className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-800 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                      <PanelLeftOpen className="h-4 w-4" />
+                    </span>
+                  </button>
+                ) : (
+                  <div className="min-w-0 space-y-1">
+                    <AveronLogo variant="full" />
+                    <div className="px-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                      {roleLabel}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {!collapsed && (
+                <button
+                  type="button"
+                  onClick={handleToggleCollapse}
+                  aria-label="Collapse sidebar"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                >
+                  <PanelLeftClose className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Navigation Sections */}
+            <nav className="mt-1 flex-1 space-y-5 overflow-y-auto overflow-x-hidden pr-0.5">
+              {sections.map((section) => (
+                <div key={section.title}>
+                  {!collapsed && (
+                    <div className="px-2.5 pb-1.5 text-[11px] font-semibold text-slate-400 dark:text-slate-500 whitespace-nowrap">
+                      {section.title}
+                    </div>
+                  )}
+                  <div className="space-y-1">
+                    {section.items.map((item) => {
+                      const Icon = item.icon;
+                      const isActive = activeTab === item.id;
+                      const tipLabel =
+                        item.badge !== undefined && item.badge > 0
+                          ? `${item.label} (${item.badge})`
+                          : item.label;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            hideRailTip();
+                            onSelectTab(item.id);
+                          }}
+                          onMouseEnter={collapsed ? showRailTip(tipLabel) : undefined}
+                          onMouseLeave={collapsed ? hideRailTip : undefined}
+                          onFocus={collapsed ? showRailTip(tipLabel) : undefined}
+                          onBlur={collapsed ? hideRailTip : undefined}
+                          aria-label={collapsed ? tipLabel : undefined}
+                          className={cn(
+                            'relative flex w-full min-h-[40px] items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap',
+                            isActive
+                              ? 'bg-slate-100 text-slate-950 font-semibold dark:bg-slate-800 dark:text-white'
+                              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100',
+                            collapsed && 'justify-center px-0'
+                          )}
+                        >
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <Icon
+                              className={cn(
+                                'h-4 w-4 shrink-0',
+                                isActive
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-slate-400 dark:text-slate-500'
+                              )}
+                            />
+                            {!collapsed && <span className="truncate">{item.label}</span>}
+                          </span>
+
+                          {collapsed && item.badge !== undefined && item.badge > 0 && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute right-2 top-2 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"
+                            />
+                          )}
+
+                          {!collapsed && item.badge !== undefined && item.badge > 0 && (
+                            <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-md bg-emerald-500/15 px-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                              {item.badge}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </nav>
+          </div>
+
+          {/* Bottom Sync Status */}
+          <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
+            {(() => {
+              const syncLabel = effectiveOnline
+                ? queuedCount > 0
+                  ? `Sync (${queuedCount})`
+                  : 'Synced Live'
+                : 'Offline · Retry Sync';
+              return (
+                <button
+                  type="button"
+                  onClick={syncNow}
+                  disabled={isSyncing}
+                  onMouseEnter={collapsed ? showRailTip(syncLabel) : undefined}
+                  onMouseLeave={collapsed ? hideRailTip : undefined}
+                  onFocus={collapsed ? showRailTip(syncLabel) : undefined}
+                  onBlur={collapsed ? hideRailTip : undefined}
+                  aria-label={collapsed ? syncLabel : undefined}
+                  className={cn(
+                    'flex w-full min-h-[40px] items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap disabled:opacity-60',
+                    effectiveOnline
+                      ? 'bg-slate-50 text-slate-700 hover:bg-slate-100 dark:bg-slate-800/70 dark:text-slate-200'
+                      : 'bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-300',
+                    collapsed && 'justify-center px-0'
+                  )}
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    {effectiveOnline ? (
+                      <Wifi className="h-4 w-4 shrink-0 text-emerald-500" />
+                    ) : (
+                      <CloudOff className="h-4 w-4 shrink-0 text-amber-500" />
+                    )}
+                    {!collapsed && <span className="truncate">{syncLabel}</span>}
+                  </span>
+                  {!collapsed && (
+                    <RefreshCw className={cn('h-3.5 w-3.5 shrink-0 opacity-60', isSyncing && 'animate-spin')} />
+                  )}
+                </button>
+              );
+            })()}
+          </div>
+        </aside>
+
+        {/* ADR-SHR-04: Portal tooltip outside overflow-hidden rail */}
+        {typeof document !== 'undefined' &&
+          collapsed &&
+          railTip &&
+          createPortal(
+            <div
+              key={`${railTip.label}-${railTip.x}-${railTip.y}`}
+              role="tooltip"
+              style={{ left: railTip.x, top: railTip.y }}
+              className={cn(
+                'neda-rail-tooltip pointer-events-none fixed z-[70] select-none rounded-lg border border-slate-200/90 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-lg dark:border-slate-700 dark:bg-slate-800',
+                railTip.immediate && 'neda-rail-tooltip--immediate'
+              )}
+            >
+              {railTip.label}
+            </div>,
+            document.body
+          )}
+
+        {/* Main Content Viewport */}
+        <div className="flex min-w-0 flex-1 flex-col pb-24 lg:pb-4">
+          {/* Top Header Bar */}
+          <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-[#f5f6f8]/90 px-4 py-3 backdrop-blur-md lg:static lg:border-none lg:bg-transparent lg:px-1 lg:py-2 lg:backdrop-blur-none dark:border-slate-800 dark:bg-black/90">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Open navigation menu"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 lg:hidden dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+
+              <div className="min-w-0">
+                <h1 className="font-display text-lg sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white truncate">
+                  {pageTitle}
+                </h1>
+              </div>
+            </div>
+
+            {/* Right Controls: Event Switcher, Role Switcher, Offline Toggle, Dark Mode, PWA Install */}
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {/* Event Selector */}
+              <div className="relative hidden sm:block">
+                <Calendar
+                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                  aria-hidden="true"
+                />
+                <select
+                  aria-label="Select active event"
+                  value={state.activeEventId}
+                  onChange={(e) => setActiveEventId(e.target.value)}
+                  className="min-h-[40px] appearance-none rounded-xl border border-slate-200 bg-white pl-8 pr-8 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 max-w-[190px] truncate"
+                >
+                  {state.events.map((evt) => (
+                    <option key={evt.id} value={evt.id}>
+                      {evt.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                  aria-hidden="true"
+                />
+              </div>
+
+              {/* Role Switcher */}
+              <div className="relative">
+                <select
+                  aria-label="Switch active role"
+                  value={state.activeRole}
+                  onChange={(e) => setActiveRole(e.target.value as Role)}
+                  className="min-h-[40px] appearance-none rounded-xl border border-emerald-500/30 bg-white pl-3 pr-8 text-xs font-semibold text-slate-900 transition-colors hover:border-emerald-500 dark:border-emerald-500/40 dark:bg-slate-900 dark:text-white"
+                >
+                  {ROLE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      Role: {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-emerald-600 dark:text-emerald-400"
+                  aria-hidden="true"
+                />
+              </div>
+
+              {/* Setup / Onboarding Launcher */}
+              {onOpenOnboarding && (
+                <button
+                  type="button"
+                  onClick={onOpenOnboarding}
+                  className="hidden sm:inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+                >
+                  <ClipboardCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>Setup Guide</span>
+                </button>
+              )}
+
+              {/* Dark Mode Switch */}
+              <button
+                type="button"
+                onClick={onToggleDark}
+                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 shrink-0"
+              >
+                {isDark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+              </button>
+
+              <div className="hidden sm:block">
+                <PWAInstallButton compact />
+              </div>
+            </div>
+          </header>
+
+          {/* Automatic Offline Notice Banner (appears only when connection is lost) */}
+          {!effectiveOnline && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mx-4 mt-2 lg:mx-1 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
+            >
+              <div className="flex items-center gap-2">
+                <CloudOff className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span>
+                  <strong>Offline Mode</strong> — Operations are saved locally
+                  {queuedCount > 0 ? ` (${queuedCount} pending)` : ''}.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={syncNow}
+                disabled={isSyncing}
+                className="inline-flex items-center gap-1.5 font-semibold underline underline-offset-2 hover:no-underline disabled:opacity-60"
+              >
+                <RefreshCw className={cn('h-3.5 w-3.5', isSyncing && 'animate-spin')} />
+                {isSyncing ? 'Checking...' : 'Retry Sync'}
+              </button>
+            </div>
+          )}
+
+          {/* Animated Route View Container */}
+          <main className="mt-3 px-4 lg:px-1 flex-1">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={`${state.activeRole}-${activeTab}`}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              >
+                {children}
+              </motion.div>
+            </AnimatePresence>
+          </main>
+        </div>
+      </div>
+
+      {/* Mobile Slide-Over Navigation Drawer */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex lg:hidden bg-slate-950/50 backdrop-blur-xs"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <motion.aside
+              initial={{ x: -280 }}
+              animate={{ x: 0 }}
+              exit={{ x: -280 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="flex h-full w-72 flex-col justify-between bg-white p-5 shadow-2xl dark:bg-slate-900"
+            >
+              <div className="overflow-y-auto">
+                <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+                  <div className="space-y-1">
+                    <AveronLogo variant="full" />
+                    <div className="px-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      {roleLabel}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-label="Close navigation menu"
+                    className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+
+                {/* Mobile Event Switcher */}
+                <div className="mt-4">
+                  <label className="text-[11px] font-semibold text-slate-400">Active Event</label>
+                  <select
+                    value={state.activeEventId}
+                    onChange={(e) => setActiveEventId(e.target.value)}
+                    className="mt-1.5 w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  >
+                    {state.events.map((evt) => (
+                      <option key={evt.id} value={evt.id}>
+                        {evt.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <nav className="mt-5 space-y-5">
+                  {sections.map((section) => (
+                    <div key={section.title}>
+                      <div className="px-2 pb-1.5 text-[11px] font-semibold text-slate-400">
+                        {section.title}
+                      </div>
+                      <div className="space-y-1">
+                        {section.items.map((item) => {
+                          const Icon = item.icon;
+                          const isActive = activeTab === item.id;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => {
+                                onSelectTab(item.id);
+                                setMobileMenuOpen(false);
+                              }}
+                              className={cn(
+                                'flex w-full min-h-[44px] items-center justify-between rounded-xl px-3 py-2 text-xs font-medium',
+                                isActive
+                                  ? 'bg-slate-100 text-slate-950 font-semibold dark:bg-slate-800 dark:text-white'
+                                  : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/60'
+                              )}
+                            >
+                              <span className="flex items-center gap-3">
+                                <Icon className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                <span>{item.label}</span>
+                              </span>
+                              {item.badge !== undefined && item.badge > 0 && (
+                                <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                                  {item.badge}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </nav>
+              </div>
+
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                {onOpenOnboarding && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onOpenOnboarding();
+                    }}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    <ClipboardCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    Setup
+                  </button>
+                )}
+                <PWAInstallButton />
+              </div>
+            </motion.aside>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Mobile Bottom Thumb-Zone Tab Bar (<= 15% height cap) */}
+      <nav
+        aria-label="Mobile quick navigation"
+        className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-4 border-t border-slate-200/80 bg-white/95 px-2 py-1 backdrop-blur-md lg:hidden dark:border-slate-800 dark:bg-slate-900/95"
+      >
+        {primaryMobileTabs.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelectTab(item.id)}
+              className={cn(
+                'relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[10px] font-medium transition-colors',
+                isActive
+                  ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                  : 'text-slate-500 dark:text-slate-400'
+              )}
+            >
+              <Icon className="h-4.5 w-4.5" />
+              <span className="truncate max-w-full">{item.label}</span>
+              {item.badge !== undefined && item.badge > 0 && (
+                <span className="absolute right-3 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-emerald-500 px-1 text-[9px] font-bold text-white tabular-nums">
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Live Toast Feedback */}
+      <div
+        aria-live="polite"
+        className="pointer-events-none fixed bottom-20 right-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 lg:bottom-5"
+      >
+        <AnimatePresence>
+          {toasts.map((t) => (
+            <motion.div
+              key={t.id}
+              initial={{ opacity: 0, y: 12, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.96 }}
+              transition={{ duration: 0.18 }}
+              className="pointer-events-auto flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+            >
+              <div className="min-w-0">
+                <div
+                  className={cn(
+                    'text-xs font-semibold',
+                    t.tone === 'success' && 'text-emerald-700 dark:text-emerald-400',
+                    t.tone === 'error' && 'text-rose-700 dark:text-rose-400',
+                    t.tone === 'warning' && 'text-amber-700 dark:text-amber-400',
+                    t.tone === 'info' && 'text-slate-900 dark:text-white'
+                  )}
+                >
+                  {t.title}
+                </div>
+                {t.description && (
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    {t.description}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => dismissToast(t.id)}
+                aria-label="Dismiss notification"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}

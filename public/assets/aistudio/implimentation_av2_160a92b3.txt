@@ -1,0 +1,240 @@
+Les rôles Averon
+Je recommande de commencer avec quatre rôles opérationnels, plus le propriétaire.
+Rôle	Responsabilité
+Owner	Contrôle global de l'organisation et de ses événements
+Event Manager	Supervision opérationnelle de l'événement
+Cashier	Gestion des ventes et des encaissements
+Bartender	Préparation des commandes et gestion du stock du bar
+Staff	Personnel avec accès limité aux fonctions attribuées
+Owner
+Le propriétaire peut :
+- Créer et configurer l'organisation.
+- Inviter et retirer des membres.
+- Affecter les membres à un événement.
+- Attribuer les rôles.
+- Créer et configurer les bars.
+- Configurer les produits et les prix.
+- Consulter toutes les ventes et transactions.
+- Consulter l'activité de tous les employés.
+- Valider les ajustements de stock nécessitant son autorisation.
+- Confirmer la clôture d'un événement.
+- Consulter les rapports actuels et historiques.
+Event Manager
+Le manager peut :
+- Superviser les commandes et les opérations.
+- Consulter l'activité des caissiers et des barmen.
+- Gérer les bars et leurs équipes.
+- Consulter les stocks.
+- Valider les ajustements de stock selon les règles configurées.
+- Déclarer les incidents.
+- Proposer la clôture de l'événement.
+- Consulter les rapports opérationnels.
+Il ne peut pas confirmer la clôture définitive si le propriétaire doit l'approuver.
+Cashier
+Le caissier peut :
+- Créer des commandes.
+- Encaisser les paiements.
+- Sélectionner Cash, Orange Money ou un autre moyen configuré.
+- Générer les tickets.
+- Consulter le statut des commandes.
+- Consulter le stock disponible.
+- Signaler une anomalie de stock.
+- Consulter ses ventes et son historique de caisse.
+Il ne peut pas modifier les transactions déjà validées sans procédure de correction autorisée.
+Bartender
+Le barman peut :
+- Consulter les commandes de son ou ses bars.
+- Accepter une commande.
+- Démarrer la préparation.
+- Signaler une rupture.
+- Déclarer une quantité disponible.
+- Proposer un ajustement de stock.
+- Marquer une commande comme prête.
+- Consulter l'historique des commandes préparées.
+Il ne peut pas consulter les recettes financières, les prix de vente ou les performances globales de l'organisation.
+
+
+
+1. Structure de la sidebar du caissier
+AVERON
+Cashier
+
+WORKSPACE
+Dashboard
+
+Point of Sale
+
+
+Transactions
+
+CASH MANAGEMENT
+Cash Register
+
+Cash History
+
+PERSONAL
+Notifications
+3
+
+My Account
+
+Settings
+
+Logout
+
+
+Voici ce que chaque menu devrait contenir.
+2. Les fonctionnalités de chaque menu
+1. Dashboard
+C'est la page d'accueil du caissier. Il doit avoir une vision rapide de son activité pendant son service.
+integratedpos.co.za
+
+
+Informations principales :
+- Total encaissé pendant le service.
+- Nombre de transactions effectuées.
+- Nombre de tickets validés.
+- Nombre de commandes en attente.
+- Répartition des paiements : Cash / Orange Money.
+- Statut de la caisse : ouverte ou fermée.
+- Activité récente.
+Actions rapides :
+- Nouvelle vente.
+- Valider un ticket.
+- Consulter les transactions.
+- Accéder à la caisse.
+Je mettrais également une petite section indiquant les alertes : problème de paiement, transaction échouée, commande non récupérée, etc.
+2. Point of Sale (POS)
+Fonctionnalité principale
+C'est ici que le caissier réalise les ventes.
+queek.com.ng
+
+
+Fonctionnalités :
+- Afficher les produits disponibles.
+- Consulter les catégories de produits.
+- Ajouter des produits au panier.
+- Modifier les quantités.
+- Supprimer un produit.
+- Calculer automatiquement le montant total.
+- Appliquer une réduction si autorisée.
+- Sélectionner le mode de paiement.
+- Confirmer le paiement.
+- Générer un reçu ou une référence de transaction.
+Modes de paiement :
+- Cash.
+- Orange Money.
+Après confirmation du paiement, le système doit automatiquement transmettre la commande au bar concerné.
+
+Le caissier ne doit pas avoir à appeler le barman ou à lui communiquer manuellement les commandes.
+
+4. Transactions
+C'est l'historique commercial du caissier.
+
+Fonctionnalités :
+- Consulter toutes les transactions.
+- Rechercher une transaction par référence.
+- Filtrer par date.
+- Filtrer par mode de paiement.
+- Consulter les détails d'une vente.
+- Voir les produits achetés.
+- Voir le statut du paiement.
+- Consulter et réimprimer les reçus.
+Je recommande les statuts suivants :
+- Completed
+- Pending
+- Failed
+- Cancelled
+- Refunded
+Attention : le remboursement ne devrait être possible que si le manager ou le responsable autorise cette opération.
+5. Cash Register
+C'est la gestion de la caisse physique du caissier.
+
+Fonctionnalités :
+- Ouvrir une session de caisse.
+- Déclarer le fonds de caisse initial.
+- Consulter le solde théorique.
+- Enregistrer une entrée ou sortie de cash autorisée.
+- Consulter les encaissements en espèces.
+- Effectuer le rapprochement de caisse.
+- Déclarer le montant réellement présent.
+- Signaler un écart de caisse.
+- Clôturer la session.
+Un point important : il faut distinguer le solde théorique du montant réellement compté.
+
+Par exemple :
+Élément	Montant
+Fonds initial	20 000 F
+Ventes cash	150 000 F
+Sorties autorisées	10 000 F
+Solde théorique	160 000 F
+Cash compté	158 000 F
+Écart	-2 000 F
+Le système doit conserver cet écart dans les rapports destinés au manager.
+6. Cash History
+Ce menu permet de retrouver les anciennes sessions de caisse.
+
+Informations :
+- Date et heure d'ouverture.
+- Date et heure de fermeture.
+- Caissier concerné.
+- Fonds initial.
+- Total des ventes cash.
+- Total des sorties.
+- Montant théorique.
+- Montant réellement compté.
+- Écart constaté.
+- Statut de clôture.
+Le caissier peut consulter son historique, mais ne doit pas pouvoir modifier les anciennes sessions clôturées.
+3. Comment les différents rôles communiquent-ils ?
+C'est probablement le point le plus important dans Averon.
+
+Voici le fonctionnement que je recommande :
+Customer
+
+Passe une commande ou présente un ticket
+
+Cashier
+
+Encaisse le paiement et confirme la transaction
+
+Averon Platform
+
+Enregistre et distribue automatiquement la commande
+
+Barman
+
+Reçoit et prépare la commande
+
+
+Manager
+
+Suit les ventes et les opérations
+
+
+
+
+Les événements doivent être synchronisés en temps réel.
+
+Par exemple :
+1. Le caissier vend deux boissons.
+2. Le paiement est confirmé.
+3. La commande apparaît immédiatement sur le dashboard du barman.
+4. Le stock disponible est automatiquement actualisé.
+5. Le barman prépare la commande.
+6. Le barman marque la commande comme terminée.
+7. Le statut est actualisé sur le système du caissier.
+Le caissier n'a donc pas besoin de gérer manuellement le stock ou les préparations.
+4. Ce que le caissier ne doit pas avoir dans sa sidebar
+Je préfère maintenir une séparation claire des responsabilités.
+Fonctionnalité	Accès
+Ventes et encaissements	Caissier
+Tickets et validations	Caissier
+Gestion de sa caisse	Caissier
+Gestion globale des stocks	Manager / Barman selon permission
+Gestion du personnel	Manager
+Rapports financiers globaux	Manager / Owner
+Comptabilité	Owner / Manager autorisé
+Configuration de l'événement	Event Owner
+Gestion des utilisateurs	Administration
+Le caissier peut consulter ses propres performances, mais ne doit pas accéder aux finances globales de l'organisation.
