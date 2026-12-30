@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAveron } from '@/lib/averon-store';
 import { formatDateTime, formatElapsed } from '@/lib/format';
+import { getDefaultProductImage } from '@/lib/product-images';
 import { COPY } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -136,8 +137,9 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">{o.barName}</div>
                 <ul className="space-y-1 text-xs font-medium text-slate-800 dark:text-slate-200">
                   {o.items.map((item) => (
-                    <li key={item.productId} className="flex items-center justify-between">
-                      <span>{item.name}</span>
+                    <li key={item.productId} className="flex items-center gap-2.5">
+                      <ProductThumb productId={item.productId} name={item.name} />
+                      <span className="min-w-0 flex-1 truncate">{item.name}</span>
                       <span className="font-mono font-bold tabular-nums">x{item.qty}</span>
                     </li>
                   ))}
@@ -175,8 +177,9 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
                 </div>
                 <ul className="space-y-1 text-xs font-medium text-slate-800 dark:text-slate-200">
                   {o.items.map((item) => (
-                    <li key={item.productId} className="flex items-center justify-between">
-                      <span>{item.name}</span>
+                    <li key={item.productId} className="flex items-center gap-2.5">
+                      <ProductThumb productId={item.productId} name={item.name} />
+                      <span className="min-w-0 flex-1 truncate">{item.name}</span>
                       <span className="font-mono font-bold tabular-nums">x{item.qty}</span>
                     </li>
                   ))}
@@ -218,8 +221,9 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
                 </div>
                 <ul className="space-y-1 text-xs font-medium text-slate-800 dark:text-slate-200">
                   {o.items.map((item) => (
-                    <li key={item.productId} className="flex items-center justify-between">
-                      <span>{item.name}</span>
+                    <li key={item.productId} className="flex items-center gap-2.5">
+                      <ProductThumb productId={item.productId} name={item.name} />
+                      <span className="min-w-0 flex-1 truncate">{item.name}</span>
                       <span className="font-mono font-bold tabular-nums">x{item.qty}</span>
                     </li>
                   ))}
@@ -257,8 +261,9 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
                 </div>
                 <ul className="space-y-1 text-xs text-slate-700 dark:text-slate-300">
                   {o.items.map((item) => (
-                    <li key={item.productId} className="flex items-center justify-between">
-                      <span>{item.name}</span>
+                    <li key={item.productId} className="flex items-center gap-2.5">
+                      <ProductThumb productId={item.productId} name={item.name} />
+                      <span className="min-w-0 flex-1 truncate">{item.name}</span>
                       <span className="font-mono font-bold tabular-nums">x{item.qty}</span>
                     </li>
                   ))}
@@ -311,10 +316,18 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
                   key={p.id}
                   className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 text-xs"
                 >
-                  <div>
-                    <div className="font-semibold text-slate-900 dark:text-white">{p.name}</div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {p.category} · {barName}
+                  <div className="flex items-center gap-3">
+                    <ProductThumb
+                      productId={p.id}
+                      name={p.name}
+                      size="lg"
+                      disabled={p.isOutOfStock || p.stock === 0}
+                    />
+                    <div>
+                      <div className="font-semibold text-slate-900 dark:text-white">{p.name}</div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {p.category} · {barName}
+                      </div>
                     </div>
                   </div>
 
@@ -480,7 +493,12 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
                 </td>
                 <td className="py-3 text-slate-600 dark:text-slate-300">{o.barName}</td>
                 <td className="py-3 text-slate-800 dark:text-slate-200">
-                  {o.items.map((i) => `${i.qty}x ${i.name}`).join(', ')}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {o.items.map((i) => (
+                      <ProductThumb key={i.productId} productId={i.productId} name={i.name} size="sm" />
+                    ))}
+                    <span>{o.items.map((i) => `${i.qty}x ${i.name}`).join(', ')}</span>
+                  </div>
                 </td>
                 <td className="py-3 text-slate-600 dark:text-slate-300">
                   {o.bartenderName || t.barTeam}
@@ -497,6 +515,54 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
         </table>
       </div>
     </section>
+  );
+}
+
+function ProductThumb({
+  productId,
+  name,
+  size = 'md',
+  disabled = false,
+}: {
+  productId: string;
+  name: string;
+  size?: 'sm' | 'md' | 'lg';
+  disabled?: boolean;
+}) {
+  const { state } = useAveron();
+  const [imgFailed, setImgFailed] = useState(false);
+  const product = state.products.find((p) => p.id === productId);
+  const src = product?.imageUrl || getDefaultProductImage(productId, product?.category);
+  const sizeClass = size === 'sm' ? 'h-8 w-8' : size === 'lg' ? 'h-12 w-12' : 'h-11 w-11';
+
+  if (imgFailed) {
+    return (
+      <div
+        aria-hidden="true"
+        className={cn(
+          sizeClass,
+          'shrink-0 rounded-lg bg-gradient-to-br from-slate-700 to-emerald-950 ring-1 ring-black/5',
+          disabled && 'opacity-70'
+        )}
+      />
+    );
+  }
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt=""
+      aria-hidden="true"
+      referrerPolicy="no-referrer"
+      loading="lazy"
+      onError={() => setImgFailed(true)}
+      className={cn(
+        sizeClass,
+        'shrink-0 rounded-lg object-cover ring-1 ring-black/5',
+        disabled && 'grayscale opacity-70'
+      )}
+    />
   );
 }
 
