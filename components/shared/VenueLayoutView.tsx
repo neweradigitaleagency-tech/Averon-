@@ -205,7 +205,7 @@ export function VenueLayoutView({
                 type="button"
                 onClick={() => setSelectedId(spc.id)}
                 className={cn(
-                  'inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors',
+                  'inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors',
                   selectedSpace?.id === spc.id
                     ? 'border-emerald-600 bg-emerald-600 text-white'
                     : 'border-emerald-300 bg-white text-emerald-900 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-200'
@@ -249,7 +249,7 @@ export function VenueLayoutView({
               <button
                 type="button"
                 onClick={() => floorInputRef.current?.click()}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               >
                 <Upload className="h-3.5 w-3.5" />
                 Upload Floor Plan
@@ -260,7 +260,7 @@ export function VenueLayoutView({
                   setEditingSpace(null);
                   setEditorOpen(true);
                 }}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
               >
                 <Plus className="h-4 w-4" />
                 Add Space
@@ -396,7 +396,7 @@ export function VenueLayoutView({
                 <select
                   value={fromId}
                   onChange={(e) => setFromId(e.target.value)}
-                  className="min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 >
                   {spaces.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -407,7 +407,7 @@ export function VenueLayoutView({
                 <select
                   value={toId}
                   onChange={(e) => setToId(e.target.value)}
-                  className="min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 >
                   {spaces.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -418,7 +418,7 @@ export function VenueLayoutView({
                 <select
                   value={routeType}
                   onChange={(e) => setRouteType(e.target.value as SpaceRouteType)}
-                  className="min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 >
                   <option value="guest_route">Guest Route</option>
                   <option value="staff_corridor">Staff Corridor</option>
@@ -431,7 +431,7 @@ export function VenueLayoutView({
                     if (fromId && toId) addSpaceConnection(fromId, toId, routeType, routeLabel);
                     setRouteLabel('');
                   }}
-                  className="min-h-[38px] rounded-xl bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
+                  className="min-h-[44px] rounded-xl bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
                 >
                   Add Route
                 </button>
@@ -839,7 +839,7 @@ function SpaceEditorModal({
           <button
             type="button"
             onClick={() => imgRef.current?.click()}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
           >
             <Camera className="h-3.5 w-3.5" />
             {imageUrl ? 'Change Photo' : 'Reference Photo'}

@@ -478,7 +478,7 @@ export function CashierWorkspace({
                   type="button"
                   onClick={() => setSelectedCat(cat)}
                   className={cn(
-                    'min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors',
+                    'min-h-[44px] rounded-xl px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors',
                     selectedCat === cat
                       ? 'bg-slate-900 text-white dark:bg-emerald-600'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
@@ -618,7 +618,7 @@ export function CashierWorkspace({
                 <select
                   value={discountAmount}
                   onChange={(e) => setDiscountAmount(Number(e.target.value))}
-                  className="mt-1 w-full min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 >
                   <option value={0}>No Discount (0 F)</option>
                   <option value={Math.round(cartSubtotal * 0.1)}>VIP 10% Off</option>
@@ -635,7 +635,7 @@ export function CashierWorkspace({
                   placeholder="Optional reason"
                   value={discountReason}
                   onChange={(e) => setDiscountReason(e.target.value)}
-                  className="mt-1 w-full min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
             </div>
@@ -651,7 +651,7 @@ export function CashierWorkspace({
                     type="button"
                     onClick={() => setPaymentMethod(method)}
                     className={cn(
-                      'min-h-[40px] rounded-xl border px-2 text-xs font-semibold transition-colors',
+                      'min-h-[44px] rounded-xl border px-2 text-xs font-semibold transition-colors',
                       paymentMethod === method
                         ? 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
@@ -818,13 +818,13 @@ export function CashierWorkspace({
                   placeholder="Reference (TX-...)"
                   value={txSearch}
                   onChange={(e) => setTxSearch(e.target.value)}
-                  className="min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
               <select
                 value={txDateFilter}
                 onChange={(e) => setTxDateFilter(e.target.value as 'all' | 'today')}
-                className="min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               >
                 <option value="all">All Dates</option>
                 <option value="today">Today&apos;s Shift</option>
@@ -832,7 +832,7 @@ export function CashierWorkspace({
               <select
                 value={txMethodFilter}
                 onChange={(e) => setTxMethodFilter(e.target.value)}
-                className="min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               >
                 <option value="All">All Methods</option>
                 <option value="Cash">Cash</option>
@@ -842,7 +842,7 @@ export function CashierWorkspace({
               <select
                 value={txStatusFilter}
                 onChange={(e) => setTxStatusFilter(e.target.value)}
-                className="min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               >
                 <option value="All">All Statuses</option>
                 <option value="Completed">Completed</option>

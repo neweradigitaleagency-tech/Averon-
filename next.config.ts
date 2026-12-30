@@ -1,6 +1,9 @@
+import path from 'node:path';
 import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
+  // Évite l’inférence de racine depuis un lockfile parent parasite.
+  outputFileTracingRoot: path.join(__dirname),
   reactStrictMode: true,
   eslint: {
     ignoreDuringBuilds: true,

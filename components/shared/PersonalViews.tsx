@@ -61,7 +61,7 @@ export function NotificationsView() {
           type="button"
           onClick={() => markAllNotificationsRead(state.activeRole)}
           disabled={unreadCount === 0}
-          className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
         >
           <CheckCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           Mark all read
@@ -119,7 +119,7 @@ export function NotificationsView() {
                 <button
                   type="button"
                   onClick={() => markNotificationRead(n.id)}
-                  className="min-h-[38px] self-start sm:self-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  className="min-h-[44px] self-start sm:self-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 >
                   Acknowledge
                 </button>
@@ -296,9 +296,9 @@ export function SettingsView({
               type="button"
               onClick={syncNow}
               disabled={isSyncing}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-40 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-40 dark:bg-emerald-600 dark:hover:bg-emerald-500"
             >
-              <RefreshCw className={cn('h-3.5 w-3.5', isSyncing && 'animate-spin')} />
+              <RefreshCw className={cn('h-3.5 w-3.5', isSyncing && 'averon-spinner')} />
               {isSyncing ? 'Syncing...' : effectiveOnline ? 'Sync Now' : 'Retry Sync'}
             </button>
           </div>

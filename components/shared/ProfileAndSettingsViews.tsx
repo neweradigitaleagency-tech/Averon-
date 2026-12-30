@@ -147,7 +147,7 @@ function ProfileFormInner({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
               <Camera className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               Upload Photo
@@ -156,7 +156,7 @@ function ProfileFormInner({
               <button
                 type="button"
                 onClick={() => setAvatarPreview(null)}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-rose-200 px-3 text-xs font-semibold text-rose-700 dark:border-rose-900/60 dark:text-rose-300"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rose-200 px-3 text-xs font-semibold text-rose-700 dark:border-rose-900/60 dark:text-rose-300"
               >
                 <Trash2 className="h-3.5 w-3.5" /> Remove
               </button>
@@ -380,7 +380,7 @@ export function RoleSettingsView({
                 type="button"
                 onClick={() => updateRolePreferences(role, { language: lang })}
                 className={cn(
-                  'min-h-[40px] rounded-xl border text-xs font-semibold',
+                  'min-h-[44px] rounded-xl border text-xs font-semibold',
                   prefs.language === lang
                     ? 'border-slate-900 bg-slate-900 text-white dark:border-emerald-500 dark:bg-emerald-600'
                     : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
@@ -492,7 +492,7 @@ export function RoleSettingsView({
               disabled={isSyncing}
               className="inline-flex min-h-[34px] items-center gap-1 rounded-xl bg-slate-900 px-3 text-xs font-semibold text-white disabled:opacity-40 dark:bg-emerald-600"
             >
-              <RefreshCw className={cn('h-3 w-3', isSyncing && 'animate-spin')} />{' '}
+              <RefreshCw className={cn('h-3 w-3', isSyncing && 'averon-spinner')} />{' '}
               {effectiveOnline ? 'Sync' : 'Retry Sync'}
             </button>
           </div>
@@ -507,7 +507,7 @@ export function RoleSettingsView({
               <button
                 type="button"
                 onClick={onOpenOnboarding}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
               >
                 Launch Role Onboarding
               </button>
@@ -515,7 +515,7 @@ export function RoleSettingsView({
             <button
               type="button"
               onClick={resetDemoData}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-rose-200 px-3 text-xs font-semibold text-rose-700 dark:border-rose-900/60 dark:text-rose-300"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rose-200 px-3 text-xs font-semibold text-rose-700 dark:border-rose-900/60 dark:text-rose-300"
             >
               <RotateCcw className="h-3.5 w-3.5" /> Reset Demo Data
             </button>
@@ -528,7 +528,7 @@ export function RoleSettingsView({
                   tone: 'info',
                 })
               }
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
             >
               <LogOut className="h-3.5 w-3.5" /> Logout
             </button>

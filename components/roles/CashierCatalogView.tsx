@@ -269,7 +269,7 @@ export function CashierCatalogView() {
                     type="button"
                     onClick={() => openEditForm(p)}
                     aria-label={`Edit ${p.name}`}
-                    className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border border-white/20 bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-900 shadow-md backdrop-blur-md transition-colors hover:bg-white"
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-white/20 bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-900 shadow-md backdrop-blur-md transition-colors hover:bg-white"
                   >
                     <Pencil className="h-3.5 w-3.5" />
                     Edit
@@ -391,7 +391,7 @@ export function CashierCatalogView() {
                       placeholder="/images/mojito.jpg or https://..."
                       value={imageUrl}
                       onChange={(e) => setImageUrl(e.target.value)}
-                      className="w-full min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
                   </div>
                 </div>

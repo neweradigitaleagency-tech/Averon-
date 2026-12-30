@@ -110,6 +110,7 @@ function AveronWorkspaceRouter() {
       window.matchMedia('(prefers-color-scheme: dark)').matches;
     const nextDark = mode === 'dark' ? true : mode === 'light' ? false : prefersDark;
     document.documentElement.classList.toggle('dark', nextDark);
+    document.documentElement.dataset.theme = nextDark ? 'dark' : 'light';
     try {
       localStorage.setItem('averon_theme', mode);
     } catch {
@@ -120,6 +121,7 @@ function AveronWorkspaceRouter() {
   const toggleDark = () => {
     const next = !isDark;
     document.documentElement.classList.toggle('dark', next);
+    document.documentElement.dataset.theme = next ? 'dark' : 'light';
     try {
       localStorage.setItem('averon_theme', next ? 'dark' : 'light');
     } catch {
@@ -132,10 +134,10 @@ function AveronWorkspaceRouter() {
 
   if (!hydrated) {
     return (
-      <div className="min-h-screen bg-[#f5f6f8] p-6 dark:bg-black">
-        <div className="mx-auto max-w-[1440px] grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="hidden lg:block lg:col-span-2 h-[82vh] rounded-3xl bg-white/80 dark:bg-slate-900/80 animate-pulse" />
-          <div className="lg:col-span-10 space-y-4">
+      <div className="min-h-screen bg-[var(--averon-canvas)] p-4 shell-desktop:p-4 dark:bg-black">
+        <div className="mx-auto flex max-w-[1600px] gap-4">
+          <div className="hidden shell-desktop:block w-[228px] shrink-0 h-[calc(100dvh-2rem)] rounded-[var(--radius-shell)] bg-white/80 dark:bg-slate-900/80 animate-pulse" />
+          <div className="flex-1 min-w-0 space-y-4">
             <div className="h-12 w-64 rounded-xl bg-white/80 dark:bg-slate-900/80 animate-pulse" />
             <div className="grid grid-cols-1 sm:grid-cols-5 gap-4">
               {Array.from({ length: 5 }).map((_, i) => (

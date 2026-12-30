@@ -24,7 +24,7 @@ export function PWAInstallButton({ compact = false }: { compact?: boolean }) {
         type="button"
         onClick={handleClick}
         aria-label="Install Averon App"
-        className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+        className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
       >
         <Download className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
         {!compact && <span>{isIOS ? 'Install iOS' : 'Install App'}</span>}

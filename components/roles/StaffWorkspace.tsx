@@ -485,7 +485,7 @@ function StaffDashboardView({
           <button
             type="button"
             onClick={() => onNavigate('event_info')}
-            className="inline-flex min-h-[36px] items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-600 dark:text-emerald-400 dark:hover:text-emerald-300 self-start sm:self-center"
+            className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-600 dark:text-emerald-400 dark:hover:text-emerald-300 self-start sm:self-center"
           >
             {isFr ? 'Infos événement' : 'Event Info'}
             <ArrowRight className="h-3.5 w-3.5" />
@@ -561,7 +561,7 @@ function StaffDashboardView({
             <button
               type="button"
               onClick={() => onNavigate('tasks')}
-              className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               {isFr ? 'Voir tout' : 'View all'}
               <ArrowRight className="h-3.5 w-3.5" />
@@ -854,7 +854,7 @@ function StaffTasksView({
                 type="button"
                 onClick={() => setStatusFilter(tab)}
                 className={cn(
-                  'inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-medium transition-colors',
+                  'inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-medium transition-colors',
                   active
                     ? 'bg-slate-900 text-white dark:bg-emerald-600'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
@@ -969,7 +969,7 @@ function StaffTasksView({
                   <button
                     type="button"
                     onClick={() => onOpenTask(task.id)}
-                    className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                   >
                     {isFr ? 'Voir détails' : 'View details'}
                   </button>
@@ -978,7 +978,7 @@ function StaffTasksView({
                     <button
                       type="button"
                       onClick={() => onQuickStart(task.id)}
-                      className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                      className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
                     >
                       <Play className="h-3.5 w-3.5" />
                       {isFr ? 'Démarrer' : 'Start Task'}
@@ -989,7 +989,7 @@ function StaffTasksView({
                     <button
                       type="button"
                       onClick={() => onQuickComplete(task.id)}
-                      className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-500"
+                      className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-500"
                     >
                       <Check className="h-3.5 w-3.5" />
                       {isFr ? 'Terminer' : 'Mark Completed'}
@@ -1210,7 +1210,7 @@ function TaskDetailModal({
               />
               <button
                 type="submit"
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
               >
                 <Send className="h-3.5 w-3.5" />
                 {isFr ? 'Envoyer au management' : 'Submit to Management'}
@@ -1290,12 +1290,12 @@ function TaskDetailModal({
                 value={commentText}
                 onChange={(e) => setCommentText(e.target.value)}
                 placeholder={isFr ? 'Ajouter un commentaire...' : 'Write a note for management...'}
-                className="min-h-[38px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="min-h-[44px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
               <button
                 type="submit"
                 disabled={!commentText.trim()}
-                className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-slate-900 px-3 text-xs font-semibold text-white disabled:opacity-40 dark:bg-emerald-600"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-slate-900 px-3 text-xs font-semibold text-white disabled:opacity-40 dark:bg-emerald-600"
               >
                 <Send className="h-3.5 w-3.5" />
               </button>
@@ -1311,7 +1311,7 @@ function TaskDetailModal({
                 <button
                   type="button"
                   onClick={() => setReportMode('problem')}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-900/60 dark:bg-slate-800 dark:text-rose-300 dark:hover:bg-rose-950/40"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-900/60 dark:bg-slate-800 dark:text-rose-300 dark:hover:bg-rose-950/40"
                 >
                   <AlertTriangle className="h-3.5 w-3.5" />
                   {isFr ? 'Problème' : 'Report Problem'}
@@ -1319,7 +1319,7 @@ function TaskDetailModal({
                 <button
                   type="button"
                   onClick={() => setReportMode('assistance')}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-amber-200 bg-white px-3 text-xs font-semibold text-amber-700 hover:bg-amber-50 dark:border-amber-900/60 dark:bg-slate-800 dark:text-amber-300 dark:hover:bg-amber-950/40"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-amber-200 bg-white px-3 text-xs font-semibold text-amber-700 hover:bg-amber-50 dark:border-amber-900/60 dark:bg-slate-800 dark:text-amber-300 dark:hover:bg-amber-950/40"
                 >
                   <HelpCircle className="h-3.5 w-3.5" />
                   {isFr ? 'Aide' : 'Request Assistance'}
@@ -1333,7 +1333,7 @@ function TaskDetailModal({
               <button
                 type="button"
                 onClick={onStart}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
               >
                 <Play className="h-3.5 w-3.5" />
                 {isFr ? 'Démarrer' : 'Start Task'}
@@ -1343,7 +1343,7 @@ function TaskDetailModal({
               <button
                 type="button"
                 onClick={onComplete}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-500"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-500"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 {isFr ? 'Marquer terminée' : 'Mark Completed'}
@@ -1484,7 +1484,7 @@ function StaffEventInfoView({
                   </div>
                   <a
                     href={`tel:${contact.phone.replace(/\s+/g, '')}`}
-                    className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 tabular-nums"
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 tabular-nums"
                   >
                     <Phone className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                     {contact.phone}
@@ -1633,7 +1633,7 @@ function StaffAnnouncementsView({
           type="button"
           onClick={onMarkAllRead}
           disabled={unreadCount === 0}
-          className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
         >
           <CheckCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           {isFr ? 'Tout marquer comme lu' : 'Mark all as read'}
@@ -1647,7 +1647,7 @@ function StaffAnnouncementsView({
             type="button"
             onClick={() => setFilter(tab)}
             className={cn(
-              'min-h-[36px] rounded-xl px-3.5 text-xs font-medium capitalize transition-colors',
+              'min-h-[44px] rounded-xl px-3.5 text-xs font-medium capitalize transition-colors',
               filter === tab
                 ? 'bg-slate-900 text-white dark:bg-emerald-600'
                 : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
@@ -1722,7 +1722,7 @@ function StaffAnnouncementsView({
                     <button
                       type="button"
                       onClick={() => onMarkRead(ann.id)}
-                      className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
                     >
                       <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                       {isFr ? 'Marquer comme lu' : 'Mark as read'}
@@ -1834,7 +1834,7 @@ function StaffProfileForm({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
             >
               <Camera className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               {isFr ? 'Changer la photo' : 'Upload Photo'}
@@ -1843,7 +1843,7 @@ function StaffProfileForm({
               <button
                 type="button"
                 onClick={() => setAvatarPreview(null)}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-900/60 dark:bg-slate-800 dark:text-rose-300"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-900/60 dark:bg-slate-800 dark:text-rose-300"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 {isFr ? 'Retirer' : 'Remove'}
@@ -2198,9 +2198,9 @@ function StaffSettingsView({
               type="button"
               onClick={onSyncNow}
               disabled={isSyncing}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
             >
-              <RefreshCw className={cn('h-3.5 w-3.5', isSyncing && 'animate-spin')} />
+              <RefreshCw className={cn('h-3.5 w-3.5', isSyncing && 'averon-spinner')} />
               {effectiveOnline
                 ? isFr ? 'Synchroniser' : 'Sync Now'
                 : isFr ? 'Réessayer' : 'Retry Sync'}
@@ -2265,7 +2265,7 @@ function StaffSettingsView({
                 <button
                   type="button"
                   onClick={() => setLogoutModalOpen(false)}
-                  className="min-h-[40px] rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                  className="min-h-[44px] rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
                   {isFr ? 'Annuler' : 'Cancel'}
                 </button>
@@ -2275,7 +2275,7 @@ function StaffSettingsView({
                     setLogoutModalOpen(false);
                     onLogoutConfirmed();
                   }}
-                  className="min-h-[40px] rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-500"
+                  className="min-h-[44px] rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-500"
                 >
                   {isFr ? 'Déconnecter' : 'Log Out'}
                 </button>

@@ -1,6 +1,91 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Coque façon Hub : <768px ou téléphone paysage tactile = mobile ;
+   ≥768px pointeur fin ou ≥768px haut (tablette) = bureau. */
+@custom-variant shell-mobile {
+  @media (max-width: 767px), ((pointer: coarse) and (max-height: 520px)) {
+    @slot;
+  }
+}
+@custom-variant shell-desktop {
+  @media (min-width: 768px) and (pointer: fine), (min-width: 768px) and (min-height: 521px) {
+    @slot;
+  }
+}
+
+@theme inline {
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+  --color-accent: #059669;
+  --radius-shell: 32px;
+  --radius-panel: 26px;
+  --radius-card: 20px;
+  --radius-control: 16px;
+}
+
+:root {
+  --averon-canvas: #f5f6f8;
+  --averon-surface: #ffffff;
+  --averon-color-ink: #14171d;
+  --averon-color-muted: #475569;
+  --averon-color-subtle: #94a3b8;
+  --averon-color-border: rgba(15, 23, 42, 0.08);
+  --averon-color-card: #ffffff;
+  --averon-color-solid: #0f172a;
+  --averon-color-on-solid: #ffffff;
+  --averon-color-accent: #059669;
+  --averon-color-accent-hover: #047857;
+  --averon-accent-soft: rgba(5, 150, 105, 0.12);
+  --averon-accent-ring: rgba(5, 150, 105, 0.45);
+  --averon-color-success: #15803d;
+  --averon-color-success-soft: #dcfce7;
+  --averon-color-warning: #b45309;
+  --averon-color-warning-soft: #fef3c7;
+  --averon-color-danger: #b91c1c;
+  --averon-color-danger-soft: #fee2e2;
+  --averon-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 30px rgba(15, 23, 42, 0.05);
+  --averon-shadow-raised: 0 2px 4px rgba(11, 12, 14, 0.08), 0 22px 50px rgba(11, 12, 14, 0.2);
+  --averon-safe-top: env(safe-area-inset-top, 0px);
+  --averon-safe-right: env(safe-area-inset-right, 0px);
+  --averon-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --averon-safe-left: env(safe-area-inset-left, 0px);
+  --motion-instant: 120ms;
+  --motion-micro: 160ms;
+  --motion-fast: 200ms;
+  --motion-panel: 280ms;
+  --motion-slow: 320ms;
+  --motion-spin: 900ms;
+  --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-press: 0.97;
+}
+
+.dark,
+:root[data-theme='dark'] {
+  --averon-canvas: #000000;
+  --averon-surface: #0a0a0a;
+  --averon-color-ink: #f8fafc;
+  --averon-color-muted: #cbd5e1;
+  --averon-color-subtle: #94a3b8;
+  --averon-color-border: rgba(255, 255, 255, 0.09);
+  --averon-color-card: #171717;
+  --averon-color-solid: #f1f5f9;
+  --averon-color-on-solid: #0b0c0e;
+  --averon-color-accent: #10b981;
+  --averon-color-accent-hover: #34d399;
+  --averon-accent-soft: rgba(16, 185, 129, 0.16);
+  --averon-accent-ring: rgba(16, 185, 129, 0.45);
+  --averon-color-success: #4ade80;
+  --averon-color-success-soft: rgba(34, 197, 94, 0.16);
+  --averon-color-warning: #fbbf24;
+  --averon-color-warning-soft: rgba(245, 158, 11, 0.16);
+  --averon-color-danger: #f87171;
+  --averon-color-danger-soft: rgba(239, 68, 68, 0.16);
+  --averon-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 30px rgba(0, 0, 0, 0.32);
+  --averon-shadow-raised: 0 2px 4px rgba(0, 0, 0, 0.5), 0 22px 50px rgba(0, 0, 0, 0.5);
+}
+
 @layer base {
   :root {
     --font-display: var(--font-jakarta), system-ui, -apple-system, sans-serif;
@@ -30,8 +115,24 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  body {
+    font-family: var(--font-sans);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Mobile : un champ <16px déclenche le zoom auto iOS — correction à la source. */
+  @media (max-width: 767px) {
+    input:not([type='checkbox']):not([type='radio']),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
+    text-wrap: balance;
   }
 
   .font-mono, .tabular-nums {
@@ -39,10 +140,71 @@
   }
 }
 
+/* Contrat bouton façon Hub : cible 44px, pilule, presse, focus anneau accent. */
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0 1.25rem;
+    border-radius: 9999px;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 150ms var(--motion-ease-out), background-color 180ms var(--motion-ease-out), filter 150ms var(--motion-ease-out);
+  }
+  .btn:active { transform: scale(var(--motion-press)); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-sm { min-height: 44px; padding: 0 1rem; font-size: 0.8125rem; }
+  .btn-lg { min-height: 50px; padding: 0 1.65rem; font-size: 0.95rem; }
+  .btn-icon { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; flex-shrink: 0; }
+  .btn-primary { background-color: var(--averon-color-accent); color: #ffffff; border: 1px solid transparent; }
+  .btn-primary:hover:not(:disabled) { background-color: var(--averon-color-accent-hover); }
+  .btn-solid { background-color: var(--averon-color-solid); color: var(--averon-color-on-solid); border: 1px solid transparent; }
+  .btn-secondary { background-color: var(--averon-surface); color: var(--averon-color-ink); border: 1px solid var(--averon-color-border); box-shadow: var(--averon-shadow-card); }
+  .btn-secondary:hover:not(:disabled) { background-color: var(--averon-accent-soft); }
+  .btn-ghost { background: transparent; color: var(--averon-color-muted); border: 1px solid transparent; }
+  .btn-ghost:hover:not(:disabled) { background-color: var(--averon-accent-soft); color: var(--averon-color-ink); }
+  .btn-danger { background-color: var(--averon-color-danger-soft); color: var(--averon-color-danger); border: 1px solid transparent; }
+  .btn-danger:hover:not(:disabled) { filter: brightness(1.05); }
+
+  /* Zone tactile étendue sans changer la géométrie visible. */
+  .averon-hit { position: relative; }
+  .averon-hit::after { content: ''; position: absolute; inset: -6px 0; }
+  .averon-hit-row { position: relative; }
+  .averon-hit-row::after { content: ''; position: absolute; inset: -3px; }
+}
+
+@layer utilities {
+  /* Gouttière horizontale unique : 16/24/32px, jamais moins que la zone sûre. */
+  .averon-gutter-x {
+    padding-left: max(1rem, var(--averon-safe-left));
+    padding-right: max(1rem, var(--averon-safe-right));
+  }
+  @media (min-width: 640px) {
+    .averon-gutter-x {
+      padding-left: max(1.5rem, var(--averon-safe-left));
+      padding-right: max(1.5rem, var(--averon-safe-right));
+    }
+  }
+  @media (min-width: 1024px) {
+    .averon-gutter-x {
+      padding-left: max(2rem, var(--averon-safe-left));
+      padding-right: max(2rem, var(--averon-safe-right));
+    }
+  }
+}
+
 /* Smooth focus rings for WCAG accessibility */
 @layer base {
   :focus-visible {
-    outline: 2px solid #10b981;
+    outline: 2px solid var(--averon-accent-ring);
     outline-offset: 2px;
   }
 }
@@ -55,6 +217,18 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  /* Le feedback de synchro reste visible, cadence ralentie (façon Hub). */
+  .averon-spinner {
+    animation-duration: 1.2s !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
+@keyframes averon-spin {
+  to { transform: rotate(360deg); }
+}
+.averon-spinner {
+  animation: averon-spin var(--motion-spin) linear infinite;
 }
 
 /* Subtle custom scrollbar */
@@ -96,4 +270,3 @@
 .neda-rail-tooltip--immediate {
   animation-delay: 0ms;
 }
-

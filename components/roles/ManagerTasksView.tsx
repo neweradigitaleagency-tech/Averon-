@@ -116,7 +116,7 @@ export function ManagerTasksView({
             setEditingTask(null);
             setEditorOpen(true);
           }}
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
         >
           <Plus className="h-4 w-4" />
           Create Task
@@ -134,7 +134,7 @@ export function ManagerTasksView({
               type="button"
               onClick={() => setStatusFilter(tab)}
               className={cn(
-                'inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium',
+                'inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium',
                 statusFilter === tab
                   ? 'bg-slate-900 text-white dark:bg-emerald-600'
                   : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
@@ -373,11 +373,11 @@ export function ManagerTasksView({
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
                     placeholder="Add comment or instruction..."
-                    className="min-h-[38px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    className="min-h-[44px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
                   <button
                     type="submit"
-                    className="inline-flex min-h-[38px] items-center rounded-xl bg-slate-900 px-3 text-white dark:bg-emerald-600"
+                    className="inline-flex min-h-[44px] items-center rounded-xl bg-slate-900 px-3 text-white dark:bg-emerald-600"
                   >
                     <Send className="h-3.5 w-3.5" />
                   </button>
@@ -613,7 +613,7 @@ function TaskEditorModal({
           placeholder="Additional instructions (optional)"
           value={instructions}
           onChange={(e) => setInstructions(e.target.value)}
-          className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+          className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
         />
 
         <div className="flex items-center justify-between gap-2 pt-1">
@@ -621,7 +621,7 @@ function TaskEditorModal({
           <button
             type="button"
             onClick={() => imgRef.current?.click()}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
           >
             <Camera className="h-3.5 w-3.5" />
             {attachmentUrl ? 'Change Image' : 'Attach Reference'}

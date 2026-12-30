@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "test:shell": "python scripts/verify-averon-shell.py",
     "clean": "next clean"
   },
   "dependencies": {

@@ -66,7 +66,7 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
               type="button"
               onClick={() => setSelectedBarId('all')}
               className={cn(
-                'min-h-[38px] rounded-xl px-3.5 text-xs font-semibold transition-colors',
+                'min-h-[44px] rounded-xl px-3.5 text-xs font-semibold transition-colors',
                 selectedBarId === 'all'
                   ? 'bg-slate-900 text-white dark:bg-emerald-600'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
@@ -80,7 +80,7 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
                 type="button"
                 onClick={() => setSelectedBarId(bar.id)}
                 className={cn(
-                  'min-h-[38px] rounded-xl px-3.5 text-xs font-semibold transition-colors',
+                  'min-h-[44px] rounded-xl px-3.5 text-xs font-semibold transition-colors',
                   selectedBarId === bar.id
                     ? 'bg-slate-900 text-white dark:bg-emerald-600'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
@@ -142,7 +142,7 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
                 <button
                   type="button"
                   onClick={() => acceptOrder(o.id)}
-                  className="min-h-[40px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
+                  className="min-h-[44px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
                 >
                   Accept Order
                 </button>
@@ -181,7 +181,7 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
                 <button
                   type="button"
                   onClick={() => startOrderPrep(o.id)}
-                  className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-500"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-500"
                 >
                   <Play className="h-3.5 w-3.5" /> Start Preparation
                 </button>
@@ -224,7 +224,7 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
                 <button
                   type="button"
                   onClick={() => markOrderReady(o.id)}
-                  className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-500"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-500"
                 >
                   <CheckCircle2 className="h-4 w-4" /> Mark Order Ready
                 </button>
@@ -290,7 +290,7 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
             <select
               value={selectedBarId}
               onChange={(e) => setSelectedBarId(e.target.value)}
-              className="min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
               <option value="all">All Bars</option>
               {state.bars.map((b) => (

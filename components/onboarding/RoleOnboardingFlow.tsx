@@ -363,7 +363,7 @@ export function RoleOnboardingFlow({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white/90 px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-white hover:text-slate-950 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-300 dark:hover:text-white"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white/90 px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-white hover:text-slate-950 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-300 dark:hover:text-white"
           >
             Skip setup
             <X className="h-3.5 w-3.5" />
@@ -624,7 +624,7 @@ export function RoleOnboardingFlow({
                       <button
                         type="button"
                         onClick={() => avatarInputRef.current?.click()}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                       >
                         <Camera className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                         Upload photo
@@ -633,7 +633,7 @@ export function RoleOnboardingFlow({
                         <button
                           type="button"
                           onClick={() => setAvatarUrl(null)}
-                          className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-600 hover:text-rose-600 dark:border-slate-700 dark:text-slate-400"
+                          className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-600 hover:text-rose-600 dark:border-slate-700 dark:text-slate-400"
                         >
                           <Trash2 className="h-3.5 w-3.5" /> Remove
                         </button>
@@ -933,7 +933,7 @@ export function RoleOnboardingFlow({
                             type="button"
                             onClick={() => toggleIntegration(item.id)}
                             className={cn(
-                              'min-h-[36px] shrink-0 rounded-xl border px-3 text-xs font-semibold transition-colors',
+                              'min-h-[44px] shrink-0 rounded-xl border px-3 text-xs font-semibold transition-colors',
                               connected
                                 ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300'
                                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
@@ -1239,7 +1239,7 @@ export function RoleOnboardingFlow({
                         <button
                           type="button"
                           onClick={install}
-                          className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-900 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                          className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-900 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                         >
                           <Download className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                           Install Averon app
@@ -1262,7 +1262,7 @@ export function RoleOnboardingFlow({
                       <button
                         type="button"
                         onClick={() => goTo(9)}
-                        className="min-h-[36px] text-xs font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                        className="min-h-[44px] text-xs font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
                       >
                         Back
                       </button>
@@ -1270,7 +1270,7 @@ export function RoleOnboardingFlow({
                         <button
                           type="button"
                           onClick={handleFinish}
-                          className="min-h-[36px] text-xs font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                          className="min-h-[44px] text-xs font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
                         >
                           Skip for now
                         </button>

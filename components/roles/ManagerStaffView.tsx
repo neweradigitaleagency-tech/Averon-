@@ -197,7 +197,7 @@ export function ManagerStaffView({
                       }
                       e.target.value = '';
                     }}
-                    className="min-h-[38px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   >
                     <option value="">+ Add to operational space...</option>
                     {eventSpaces.map((s) => (
@@ -214,7 +214,7 @@ export function ManagerStaffView({
                 <button
                   type="button"
                   onClick={() => onAssignTask(member.id)}
-                  className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
                 >
                   <ClipboardPlus className="h-3.5 w-3.5" /> Assign Task
                 </button>
@@ -228,7 +228,7 @@ export function ManagerStaffView({
                     );
                     if (convId) onMessageMember(convId);
                   }}
-                  className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
                 >
                   <MessageSquare className="h-3.5 w-3.5" /> Message
                 </button>

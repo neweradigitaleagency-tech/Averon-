@@ -4,7 +4,7 @@ import './globals.css';
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  weight: ['500', '600', '700'],
+  weight: ['400', '500', '600', '700'],
   variable: '--font-jakarta',
   display: 'swap',
 });
@@ -31,6 +31,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  interactiveWidget: 'resizes-content',
 };
 
 export const metadata: Metadata = {
@@ -77,13 +78,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('averon_theme');var d=t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d){document.documentElement.classList.add('dark');}}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('averon_theme');var d=t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';if(d){document.documentElement.classList.add('dark');}}catch(e){}})();`,
           }}
         />
       </head>
       <body
         suppressHydrationWarning
-        className="min-h-screen bg-[#f5f6f8] text-slate-900 antialiased selection:bg-emerald-500/20 selection:text-emerald-900 dark:bg-black dark:text-slate-100 dark:selection:text-emerald-200"
+        className="min-h-screen bg-[var(--averon-canvas)] text-[var(--averon-color-ink)] antialiased selection:bg-[var(--averon-accent-soft)] selection:text-[var(--averon-color-ink)]"
       >
         {children}
       </body>

@@ -40,6 +40,7 @@ import { Role } from '@/types/averon';
 import { useAveron } from '@/lib/averon-store';
 import { PWAInstallButton } from '@/components/pwa/PWAInstallButton';
 import { AveronLogo } from '@/components/brand/AveronLogo';
+import { AveronButton, AveronIconButton } from '@/components/ui/averon-button';
 import { cn } from '@/lib/utils';
 
 export interface NavItem {
@@ -348,15 +349,23 @@ export function AveronShell({
 
   const roleLabel = ROLE_OPTIONS.find((r) => r.value === state.activeRole)?.label || 'Owner';
 
+  // Re-clic sur l’entrée active = retour en haut (parité Hub MOB-02).
+  const handleSelectTab = (tabId: string) => {
+    if (tabId === activeTab) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    onSelectTab(tabId);
+  };
+
   return (
-    <div className="min-h-screen bg-[#f5f6f8] text-slate-900 dark:bg-black dark:text-slate-100">
-      <div className="mx-auto flex min-h-screen max-w-[1600px] gap-0 lg:gap-5 lg:p-4">
+    <div className="min-h-screen bg-[var(--averon-canvas)] text-[var(--averon-color-ink)] dark:bg-black dark:text-slate-100">
+      <div className="mx-auto flex min-h-screen max-w-[1600px] gap-0 shell-desktop:gap-4 shell-desktop:p-4">
         {/* Desktop & Tablet Sidebar */}
         <aside
           aria-label="Primary Workspace Navigation"
           className={cn(
-            'hidden lg:flex flex-col justify-between overflow-hidden rounded-3xl border border-slate-200/80 bg-white transition-[width,padding] duration-200 ease-out dark:border-slate-800 dark:bg-slate-900 sticky top-4 h-[calc(100vh-2rem)] shrink-0',
-            collapsed ? 'w-[76px] p-3' : 'w-[252px] p-4'
+            'hidden shell-desktop:flex flex-col justify-between overflow-hidden rounded-[var(--radius-shell)] border border-[var(--averon-color-border)] bg-[var(--averon-surface)] shadow-[var(--averon-shadow-card)] transition-[width,padding] duration-[280ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none dark:border-slate-800 dark:bg-slate-900 sticky top-4 h-[calc(100dvh-2rem)] shrink-0',
+            collapsed ? 'w-[74px] p-2' : 'w-[228px] p-4'
           )}
         >
           <div className="flex flex-col min-h-0 flex-1">
@@ -377,7 +386,7 @@ export function AveronShell({
                     onFocus={showRailTip('Expand sidebar')}
                     onBlur={hideRailTip}
                     aria-label="Expand sidebar"
-                    className="group relative flex h-10 w-10 items-center justify-center rounded-xl transition-transform hover:scale-[1.03]"
+                    className="averon-hit group relative flex h-11 w-11 items-center justify-center rounded-full transition-transform hover:scale-[1.03]"
                   >
                     <span className="transition-opacity duration-150 group-hover:opacity-0 group-focus-visible:opacity-0">
                       <AveronLogo variant="icon" />
@@ -397,27 +406,28 @@ export function AveronShell({
               </div>
 
               {!collapsed && (
-                <button
-                  type="button"
+                <AveronIconButton
+                  label="Collapse sidebar"
+                  variant="ghost"
                   onClick={handleToggleCollapse}
-                  aria-label="Collapse sidebar"
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                  className="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
                 >
                   <PanelLeftClose className="h-4 w-4" />
-                </button>
+                </AveronIconButton>
               )}
             </div>
 
             {/* Navigation Sections */}
-            <nav className="mt-1 flex-1 space-y-5 overflow-y-auto overflow-x-hidden pr-0.5">
+            <nav className="mt-1 flex-1 space-y-5 overflow-y-auto overflow-x-hidden pr-0.5" aria-label="Primary">
+
               {sections.map((section) => (
                 <div key={section.title}>
                   {!collapsed && (
-                    <div className="px-2.5 pb-1.5 text-[11px] font-semibold text-slate-400 dark:text-slate-500 whitespace-nowrap">
+                    <div className="mb-1 px-4 text-[11px] font-medium tracking-[0.02em] text-[var(--averon-color-subtle)] whitespace-nowrap">
                       {section.title}
                     </div>
                   )}
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     {section.items.map((item) => {
                       const Icon = item.icon;
                       const isActive = activeTab === item.id;
@@ -431,15 +441,16 @@ export function AveronShell({
                           type="button"
                           onClick={() => {
                             hideRailTip();
-                            onSelectTab(item.id);
+                            handleSelectTab(item.id);
                           }}
+                          aria-current={isActive ? 'page' : undefined}
                           onMouseEnter={collapsed ? showRailTip(tipLabel) : undefined}
                           onMouseLeave={collapsed ? hideRailTip : undefined}
                           onFocus={collapsed ? showRailTip(tipLabel) : undefined}
                           onBlur={collapsed ? hideRailTip : undefined}
                           aria-label={collapsed ? tipLabel : undefined}
                           className={cn(
-                            'relative flex w-full min-h-[40px] items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap',
+                            'relative flex w-full min-h-[44px] items-center justify-between gap-2.5 rounded-[var(--radius-control)] px-3.5 py-2 text-[13px] font-medium transition-colors whitespace-nowrap',
                             isActive
                               ? 'bg-slate-100 text-slate-950 font-semibold dark:bg-slate-800 dark:text-white'
                               : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100',
@@ -455,7 +466,17 @@ export function AveronShell({
                                   : 'text-slate-400 dark:text-slate-500'
                               )}
                             />
-                            {!collapsed && <span className="truncate">{item.label}</span>}
+                            <span
+                              aria-hidden={collapsed || undefined}
+                              className={cn(
+                                'min-w-0 overflow-hidden whitespace-nowrap transition-[max-width,opacity,translate,margin] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none',
+                                collapsed
+                                  ? '-ml-2.5 max-w-0 translate-x-[-4px] opacity-0 duration-150'
+                                  : 'max-w-[160px] translate-x-0 opacity-100 duration-200 delay-[100ms]'
+                              )}
+                            >
+                              <span className="block truncate leading-snug">{item.label}</span>
+                            </span>
                           </span>
 
                           {collapsed && item.badge !== undefined && item.badge > 0 && (
@@ -480,7 +501,7 @@ export function AveronShell({
           </div>
 
           {/* Bottom Sync Status */}
-          <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
+          <div className="mt-4 pt-3">
             {(() => {
               const syncLabel = effectiveOnline
                 ? queuedCount > 0
@@ -498,7 +519,7 @@ export function AveronShell({
                   onBlur={collapsed ? hideRailTip : undefined}
                   aria-label={collapsed ? syncLabel : undefined}
                   className={cn(
-                    'flex w-full min-h-[40px] items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap disabled:opacity-60',
+                    'flex w-full min-h-[44px] items-center justify-between gap-2 rounded-[var(--radius-control)] px-3.5 py-2 text-[13px] font-medium transition-colors whitespace-nowrap disabled:opacity-60',
                     effectiveOnline
                       ? 'bg-slate-50 text-slate-700 hover:bg-slate-100 dark:bg-slate-800/70 dark:text-slate-200'
                       : 'bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-300',
@@ -514,7 +535,7 @@ export function AveronShell({
                     {!collapsed && <span className="truncate">{syncLabel}</span>}
                   </span>
                   {!collapsed && (
-                    <RefreshCw className={cn('h-3.5 w-3.5 shrink-0 opacity-60', isSyncing && 'animate-spin')} />
+                    <RefreshCw className={cn('h-3.5 w-3.5 shrink-0 opacity-60', isSyncing && 'averon-spinner')} />
                   )}
                 </button>
               );
@@ -532,7 +553,7 @@ export function AveronShell({
               role="tooltip"
               style={{ left: railTip.x, top: railTip.y }}
               className={cn(
-                'neda-rail-tooltip pointer-events-none fixed z-[70] select-none rounded-lg border border-slate-200/90 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-lg dark:border-slate-700 dark:bg-slate-800',
+                'neda-rail-tooltip pointer-events-none fixed z-[100] select-none whitespace-nowrap rounded-full bg-[var(--averon-color-solid)] px-2.5 py-1 text-[12px] font-medium text-[var(--averon-color-on-solid)] shadow-[var(--averon-shadow-card)]',
                 railTip.immediate && 'neda-rail-tooltip--immediate'
               )}
             >
@@ -542,18 +563,18 @@ export function AveronShell({
           )}
 
         {/* Main Content Viewport */}
-        <div className="flex min-w-0 flex-1 flex-col pb-24 lg:pb-4">
+        <div className="flex min-w-0 flex-1 flex-col pb-[calc(5.5rem+var(--averon-safe-bottom))] shell-desktop:pb-4">
           {/* Top Header Bar */}
-          <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-[#f5f6f8]/90 px-4 py-3 backdrop-blur-md lg:static lg:border-none lg:bg-transparent lg:px-1 lg:py-2 lg:backdrop-blur-none dark:border-slate-800 dark:bg-black/90">
+          <header className="averon-gutter-x sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-[#f5f6f8]/90 pb-3 pt-[max(0.75rem,var(--averon-safe-top))] backdrop-blur-md shell-desktop:static shell-desktop:border-none shell-desktop:bg-transparent shell-desktop:pb-2 shell-desktop:pt-[max(1rem,var(--averon-safe-top))] shell-desktop:backdrop-blur-none dark:border-slate-800 dark:bg-black/90">
             <div className="flex items-center gap-3 min-w-0">
-              <button
-                type="button"
+              <AveronIconButton
+                label="Open navigation menu"
+                variant="secondary"
                 onClick={() => setMobileMenuOpen(true)}
-                aria-label="Open navigation menu"
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 lg:hidden dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                className="shell-desktop:hidden"
               >
                 <Menu className="h-5 w-5" />
-              </button>
+              </AveronIconButton>
 
               <div className="min-w-0">
                 <h1 className="font-display text-lg sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white truncate">
@@ -574,7 +595,7 @@ export function AveronShell({
                   aria-label="Select active event"
                   value={state.activeEventId}
                   onChange={(e) => setActiveEventId(e.target.value)}
-                  className="min-h-[40px] appearance-none rounded-xl border border-slate-200 bg-white pl-8 pr-8 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 max-w-[190px] truncate"
+                  className="min-h-[44px] appearance-none rounded-[var(--radius-control)] border border-slate-200 bg-white pl-8 pr-8 text-[13px] font-medium text-slate-700 transition-colors hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 max-w-[190px] truncate"
                 >
                   {state.events.map((evt) => (
                     <option key={evt.id} value={evt.id}>
@@ -594,7 +615,7 @@ export function AveronShell({
                   aria-label="Switch active role"
                   value={state.activeRole}
                   onChange={(e) => setActiveRole(e.target.value as Role)}
-                  className="min-h-[40px] appearance-none rounded-xl border border-emerald-500/30 bg-white pl-3 pr-8 text-xs font-semibold text-slate-900 transition-colors hover:border-emerald-500 dark:border-emerald-500/40 dark:bg-slate-900 dark:text-white"
+                  className="min-h-[44px] appearance-none rounded-[var(--radius-control)] border border-emerald-500/30 bg-white pl-3 pr-8 text-[13px] font-semibold text-slate-900 transition-colors hover:border-emerald-500 dark:border-emerald-500/40 dark:bg-slate-900 dark:text-white"
                 >
                   {ROLE_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -610,25 +631,25 @@ export function AveronShell({
 
               {/* Setup / Onboarding Launcher */}
               {onOpenOnboarding && (
-                <button
-                  type="button"
+                <AveronButton
+                  variant="secondary"
+                  size="sm"
                   onClick={onOpenOnboarding}
-                  className="hidden sm:inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+                  className="hidden sm:inline-flex"
                 >
                   <ClipboardCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                   <span>Setup Guide</span>
-                </button>
+                </AveronButton>
               )}
 
               {/* Dark Mode Switch */}
-              <button
-                type="button"
+              <AveronIconButton
+                label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                variant="secondary"
                 onClick={onToggleDark}
-                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 shrink-0"
               >
                 {isDark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
-              </button>
+              </AveronIconButton>
 
               <div className="hidden sm:block">
                 <PWAInstallButton compact />
@@ -641,7 +662,7 @@ export function AveronShell({
             <div
               role="status"
               aria-live="polite"
-              className="mx-4 mt-2 lg:mx-1 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
+              className="mx-[max(1rem,var(--averon-safe-left))] mr-[max(1rem,var(--averon-safe-right))] mt-2 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 sm:mx-[max(1.5rem,var(--averon-safe-left))] sm:mr-[max(1.5rem,var(--averon-safe-right))] shell-desktop:mx-[max(2rem,var(--averon-safe-left))] shell-desktop:mr-[max(2rem,var(--averon-safe-right))] dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
             >
               <div className="flex items-center gap-2">
                 <CloudOff className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -656,14 +677,14 @@ export function AveronShell({
                 disabled={isSyncing}
                 className="inline-flex items-center gap-1.5 font-semibold underline underline-offset-2 hover:no-underline disabled:opacity-60"
               >
-                <RefreshCw className={cn('h-3.5 w-3.5', isSyncing && 'animate-spin')} />
+                <RefreshCw className={cn('h-3.5 w-3.5', isSyncing && 'averon-spinner')} />
                 {isSyncing ? 'Checking...' : 'Retry Sync'}
               </button>
             </div>
           )}
 
           {/* Animated Route View Container */}
-          <main className="mt-3 px-4 lg:px-1 flex-1">
+          <main className="averon-gutter-x mt-3 flex-1">
             <AnimatePresence mode="wait">
               <motion.div
                 key={`${state.activeRole}-${activeTab}`}
@@ -671,6 +692,7 @@ export function AveronShell({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                className="mx-auto w-full max-w-[1380px]"
               >
                 {children}
               </motion.div>
@@ -686,16 +708,19 @@ export function AveronShell({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex lg:hidden bg-slate-950/50 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex shell-desktop:hidden bg-slate-950/50 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           >
             <motion.aside
-              initial={{ x: -280 }}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Navigation"
+              initial={{ x: '-100%' }}
               animate={{ x: 0 }}
-              exit={{ x: -280 }}
+              exit={{ x: '-100%' }}
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className="flex h-full w-72 flex-col justify-between bg-white p-5 shadow-2xl dark:bg-slate-900"
+              className="flex h-full w-[min(288px,calc(100vw-3.5rem))] flex-col justify-between bg-white p-4 pb-[max(1rem,var(--averon-safe-bottom))] pt-[max(1rem,var(--averon-safe-top))] shadow-2xl dark:bg-slate-900"
             >
               <div className="overflow-y-auto">
                 <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
@@ -705,14 +730,14 @@ export function AveronShell({
                       {roleLabel}
                     </div>
                   </div>
-                  <button
-                    type="button"
+                  <AveronIconButton
+                    label="Close navigation menu"
+                    variant="ghost"
                     onClick={() => setMobileMenuOpen(false)}
-                    aria-label="Close navigation menu"
-                    className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
                   >
                     <X className="h-5 w-5" />
-                  </button>
+                  </AveronIconButton>
                 </div>
 
                 {/* Mobile Event Switcher */}
@@ -745,12 +770,13 @@ export function AveronShell({
                             <button
                               key={item.id}
                               type="button"
+                              aria-current={isActive ? 'page' : undefined}
                               onClick={() => {
-                                onSelectTab(item.id);
+                                handleSelectTab(item.id);
                                 setMobileMenuOpen(false);
                               }}
                               className={cn(
-                                'flex w-full min-h-[44px] items-center justify-between rounded-xl px-3 py-2 text-xs font-medium',
+                                'flex w-full min-h-[44px] items-center justify-between rounded-[var(--radius-control)] px-3.5 py-2 text-[13px] font-medium',
                                 isActive
                                   ? 'bg-slate-100 text-slate-950 font-semibold dark:bg-slate-800 dark:text-white'
                                   : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/60'
@@ -782,7 +808,7 @@ export function AveronShell({
                       setMobileMenuOpen(false);
                       onOpenOnboarding();
                     }}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                   >
                     <ClipboardCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                     Setup
@@ -798,7 +824,7 @@ export function AveronShell({
       {/* Mobile Bottom Thumb-Zone Tab Bar (<= 15% height cap) */}
       <nav
         aria-label="Mobile quick navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-4 border-t border-slate-200/80 bg-white/95 px-2 py-1 backdrop-blur-md lg:hidden dark:border-slate-800 dark:bg-slate-900/95"
+        className="fixed bottom-[max(0.75rem,var(--averon-safe-bottom))] left-3 right-3 z-40 mx-auto grid max-w-[24rem] grid-cols-4 rounded-full border border-slate-200/80 bg-white/95 p-1.5 shadow-[var(--averon-shadow-raised)] backdrop-blur-md shell-desktop:hidden dark:border-slate-800 dark:bg-slate-900/95"
       >
         {primaryMobileTabs.map((item) => {
           const Icon = item.icon;
@@ -807,9 +833,10 @@ export function AveronShell({
             <button
               key={item.id}
               type="button"
-              onClick={() => onSelectTab(item.id)}
+              aria-current={isActive ? 'page' : undefined}
+              onClick={() => handleSelectTab(item.id)}
               className={cn(
-                'relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[10px] font-medium transition-colors',
+                'relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[10px] font-medium transition-colors',
                 isActive
                   ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
                   : 'text-slate-500 dark:text-slate-400'
@@ -830,7 +857,7 @@ export function AveronShell({
       {/* Live Toast Feedback */}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed bottom-20 right-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 lg:bottom-5"
+        className="pointer-events-none fixed bottom-[calc(5.75rem+var(--averon-safe-bottom))] right-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 shell-desktop:bottom-5"
       >
         <AnimatePresence>
           {toasts.map((t) => (
@@ -860,14 +887,14 @@ export function AveronShell({
                   </p>
                 )}
               </div>
-              <button
-                type="button"
+              <AveronIconButton
+                label="Dismiss notification"
+                variant="ghost"
                 onClick={() => dismissToast(t.id)}
-                aria-label="Dismiss notification"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+                className="h-11 w-11 text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200"
               >
                 <X className="h-3.5 w-3.5" />
-              </button>
+              </AveronIconButton>
             </motion.div>
           ))}
         </AnimatePresence>

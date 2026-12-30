@@ -189,7 +189,7 @@ export function OwnerWorkspace({
             <button
               type="button"
               onClick={() => confirmEventClosure(activeEvent.id)}
-              className="min-h-[40px] rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
+              className="min-h-[44px] rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
             >
               Confirm Final Closure
             </button>
@@ -435,7 +435,7 @@ export function OwnerWorkspace({
                       <button
                         type="button"
                         onClick={() => confirmEventClosure(evt.id)}
-                        className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
+                        className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
                       >
                         <Lock className="h-3.5 w-3.5" />
                         Confirm Closure
@@ -872,13 +872,13 @@ export function OwnerWorkspace({
                 placeholder="Search TX / Ticket..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
               <option value="All">All Statuses</option>
               <option value="Completed">Completed</option>
@@ -964,7 +964,7 @@ export function OwnerWorkspace({
         <button
           type="button"
           onClick={handleExportCSV}
-          className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
         >
           <Download className="h-4 w-4" />
           Export CSV Report
@@ -1009,14 +1009,14 @@ export function OwnerWorkspace({
                     <button
                       type="button"
                       onClick={() => reviewStockAdjustment(adj.id, 'Approved')}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" /> Approve
                     </button>
                     <button
                       type="button"
                       onClick={() => reviewStockAdjustment(adj.id, 'Rejected')}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
                     >
                       <XCircle className="h-3.5 w-3.5" /> Reject
                     </button>
