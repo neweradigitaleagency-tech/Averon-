@@ -740,14 +740,14 @@ function SpaceEditorModal({
           placeholder="Space name (e.g. VIP Lounge)"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+          className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
         />
 
         <div className="grid grid-cols-2 gap-3">
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value as SpaceCategory)}
-            className="min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           >
             {SPACE_CATEGORIES.map((c) => (
               <option key={c} value={c}>
@@ -758,7 +758,7 @@ function SpaceEditorModal({
           <select
             value={restriction}
             onChange={(e) => setRestriction(e.target.value as SpaceAccessRestriction)}
-            className="min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           >
             <option value="public">Public Access</option>
             <option value="vip">VIP Only</option>
@@ -773,7 +773,7 @@ function SpaceEditorModal({
             placeholder="Custom category name"
             value={customCategory}
             onChange={(e) => setCustomCategory(e.target.value)}
-            className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           />
         )}
 
@@ -783,14 +783,14 @@ function SpaceEditorModal({
             placeholder="Position / Floor"
             value={location}
             onChange={(e) => setLocation(e.target.value)}
-            className="min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           />
           <input
             type="number"
             placeholder="Capacity (optional)"
             value={capacity}
             onChange={(e) => setCapacity(e.target.value)}
-            className="min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           />
         </div>
 
@@ -816,13 +816,13 @@ function SpaceEditorModal({
           placeholder="Equipment (comma separated)"
           value={equipmentStr}
           onChange={(e) => setEquipmentStr(e.target.value)}
-          className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+          className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
         />
 
         <select
           value={managerId}
           onChange={(e) => setManagerId(e.target.value)}
-          className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+          className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
         >
           <option value="">No responsible manager assigned</option>
           {team
@@ -858,7 +858,7 @@ function SpaceEditorModal({
 
         <button
           type="submit"
-          className="min-h-[42px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
+          className="min-h-[44px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
         >
           Save Event Space
         </button>

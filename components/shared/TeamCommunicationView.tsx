@@ -435,12 +435,12 @@ export function TeamCommunicationView({
                 placeholder="Announcement headline"
                 value={annTitle}
                 onChange={(e) => setAnnTitle(e.target.value)}
-                className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
               <select
                 value={annType}
                 onChange={(e) => setAnnType(e.target.value as AnnouncementType)}
-                className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               >
                 <option value="General">General</option>
                 <option value="Operational">Operational Instruction</option>
@@ -477,7 +477,7 @@ export function TeamCommunicationView({
               </div>
               <button
                 type="submit"
-                className="min-h-[42px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                className="min-h-[44px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
               >
                 Broadcast Announcement
               </button>
@@ -637,7 +637,7 @@ export function TeamCommunicationView({
             <button
               type="submit"
               disabled={selectedMembers.length === 0}
-              className="min-h-[42px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-40 dark:bg-emerald-600"
+              className="min-h-[44px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-40 dark:bg-emerald-600"
             >
               Open Conversation
             </button>

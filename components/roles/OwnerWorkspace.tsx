@@ -26,6 +26,7 @@ import { TeamCommunicationView } from '@/components/shared/TeamCommunicationView
 import { IssuesReportsView } from '@/components/shared/IssuesReportsView';
 import { DeepLinkTarget, ProductCategory, Role } from '@/types/averon';
 import { cn } from '@/lib/utils';
+import { COPY } from '@/lib/i18n';
 
 export function OwnerWorkspace({
   activeTab,
@@ -45,7 +46,9 @@ export function OwnerWorkspace({
     confirmEventClosure,
     reviewStockAdjustment,
     authorizeOrderRefund,
+    locale,
   } = useAveron();
+  const tx = COPY[locale].workspaces.owner;
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
@@ -180,10 +183,10 @@ export function OwnerWorkspace({
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40">
             <div>
               <div className="text-sm font-semibold text-amber-950 dark:text-amber-200">
-                Event Closure Proposed by {activeEvent.proposedBy}
+                {tx.closureProposedBy(activeEvent.proposedBy ?? '')}
               </div>
               <p className="text-xs text-amber-800 dark:text-amber-300">
-                All cash variances and reports are ready for Owner final approval.
+                {tx.closureReadyNote}
               </p>
             </div>
             <button
@@ -191,7 +194,7 @@ export function OwnerWorkspace({
               onClick={() => confirmEventClosure(activeEvent.id)}
               className="min-h-[44px] rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
             >
-              Confirm Final Closure
+              {tx.confirmFinalClosure}
             </button>
           </div>
         )}
@@ -200,43 +203,43 @@ export function OwnerWorkspace({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <MetricCard
             index={0}
-            title="Live Shift Revenue"
+            title={tx.liveShiftRevenue}
             value={formatFCFA(totalRevenue)}
             deltaText="+24%"
             trend="up"
-            subtitle={`Target: ${formatFCFA(activeEvent?.targetRevenue || 0)}`}
+            subtitle={tx.targetValue(formatFCFA(activeEvent?.targetRevenue || 0))}
           />
           <MetricCard
             index={1}
-            title="Total Orders"
+            title={tx.totalOrders}
             value={formatNumber(eventOrders.length)}
             deltaText="+14%"
             trend="up"
-            subtitle={`${completedOrders.length} paid · ${eventOrders.length - completedOrders.length} issues`}
+            subtitle={tx.ordersSubtitle(completedOrders.length, eventOrders.length - completedOrders.length)}
           />
           <MetricCard
             index={2}
-            title="Avg. Basket Value"
+            title={tx.avgBasket}
             value={formatFCFA(avgBasket)}
             deltaText="+8%"
             trend="up"
-            subtitle="Across all active bars"
+            subtitle={tx.acrossBars}
           />
           <MetricCard
             index={3}
-            title="Units Served"
+            title={tx.unitsServed}
             value={formatNumber(unitsSold)}
             deltaText="+19%"
             trend="up"
-            subtitle="Auto-deducted from stock"
+            subtitle={tx.autoDeducted}
           />
           <MetricCard
             index={4}
-            title="Fulfillment Rate"
+            title={tx.fulfillmentRate}
             value={`${fulfillmentRate}%`}
             deltaText={fulfillmentRate >= 60 ? '+6%' : '-4%'}
             trend={fulfillmentRate >= 60 ? 'up' : 'down'}
-            subtitle={`${pickedUpCount} tickets picked up`}
+            subtitle={tx.ticketsPickedUp(pickedUpCount)}
           />
         </div>
 
@@ -244,12 +247,12 @@ export function OwnerWorkspace({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           <div className="lg:col-span-7">
             <SalesSplineChart
-              title="Sales & Orders Velocity"
-              subtitle="Real-time cumulative throughput across event hours"
-              primaryLabel="Gross Sales"
+              title={tx.salesVelocityTitle}
+              subtitle={tx.salesVelocitySubtitle}
+              primaryLabel={tx.grossSales}
               primaryValue={formatFCFA(seriesTotal)}
               primaryDelta="+18%"
-              secondaryLabel="Total Orders"
+              secondaryLabel={tx.totalOrders}
               secondaryValue={formatNumber(seriesOrders)}
               secondaryDelta="+11%"
               data={state.hourlySeries}
@@ -257,29 +260,29 @@ export function OwnerWorkspace({
           </div>
           <div className="lg:col-span-5">
             <ConversionBarsChart
-              title="Order Fulfillment Funnel"
-              subtitle="Pipeline from POS creation to bar pickup"
-              headlineMetricLabel="Pickup rate"
+              title={tx.funnelTitle}
+              subtitle={tx.funnelSubtitle}
+              headlineMetricLabel={tx.pickupRate}
               headlineValue={`${fulfillmentRate}%`}
               headlineDelta="+7%"
               stages={[
-                { label: 'Created', count: eventOrders.length, percent: 100 },
+                { label: tx.stageCreated, count: eventOrders.length, percent: 100 },
                 {
-                  label: 'Paid',
+                  label: tx.stagePaid,
                   count: completedOrders.length,
                   percent: eventOrders.length
                     ? Math.round((completedOrders.length / eventOrders.length) * 100)
                     : 0,
                 },
                 {
-                  label: 'Prepped',
+                  label: tx.stagePrepped,
                   count: acceptedOrMoreCount,
                   percent: eventOrders.length
                     ? Math.round((acceptedOrMoreCount / eventOrders.length) * 100)
                     : 0,
                 },
                 {
-                  label: 'Ready / Out',
+                  label: tx.stageReadyOut,
                   count: preppedOrReadyCount,
                   percent: eventOrders.length
                     ? Math.round((preppedOrReadyCount / eventOrders.length) * 100)
@@ -294,23 +297,23 @@ export function OwnerWorkspace({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 items-stretch">
           <div className="lg:col-span-3">
             <ArcGaugeCard
-              title="Active Shift Workforce"
+              title={tx.workforceTitle}
               value={String(activeTeamCount)}
-              caption="Staff On Floor"
+              caption={tx.staffOnFloor}
               percentage={Math.round((activeTeamCount / Math.max(1, state.team.length)) * 100)}
-              footerLabel="Total Org Roster"
+              footerLabel={tx.totalOrgRoster}
               footerValue={String(state.team.length)}
             />
           </div>
 
           <div className="lg:col-span-5">
             <ChannelSplitBar
-              title="Payment Channels & Yield"
+              title={tx.paymentChannelsTitle}
               summaryMetrics={[
-                { label: 'Cash Sales', value: formatFCFA(paymentMix.cash) },
+                { label: tx.cashSales, value: formatFCFA(paymentMix.cash) },
                 { label: 'Orange Money', value: formatFCFA(paymentMix.om) },
-                { label: 'Card / VIP', value: formatFCFA(paymentMix.card) },
-                { label: 'Discounts', value: formatFCFA(paymentMix.discounts) },
+                { label: tx.cardTab, value: formatFCFA(paymentMix.card) },
+                { label: tx.discounts, value: formatFCFA(paymentMix.discounts) },
               ]}
               channels={[
                 {
@@ -320,19 +323,19 @@ export function OwnerWorkspace({
                   colorClass: 'bg-amber-400',
                 },
                 {
-                  label: 'Cash Drawer',
+                  label: tx.cashDrawer,
                   valueLabel: `${paymentMix.cashPct}%`,
                   sharePercent: paymentMix.cashPct,
                   colorClass: 'bg-emerald-500',
                 },
                 {
-                  label: 'Card & Tab',
+                  label: tx.cardTab,
                   valueLabel: `${paymentMix.cardPct}%`,
                   sharePercent: paymentMix.cardPct,
                   colorClass: 'bg-sky-500',
                 },
                 {
-                  label: 'Refunded / Void',
+                  label: tx.refundedVoid,
                   valueLabel: `${eventOrders.filter((o) => o.paymentStatus === 'Refunded').length}`,
                   sharePercent: 6,
                   colorClass: 'bg-slate-400',
@@ -342,7 +345,7 @@ export function OwnerWorkspace({
           </div>
 
           <div className="md:col-span-2 lg:col-span-4">
-            <StationPerformanceTable title="Sales by Bar Station" rows={barRows} />
+            <StationPerformanceTable title={tx.salesByBar} rows={barRows} />
           </div>
         </div>
       </div>
@@ -499,7 +502,7 @@ export function OwnerWorkspace({
               value={newEvtName}
               onChange={(e) => setNewEvtName(e.target.value)}
               required
-              className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
             <div className="grid grid-cols-2 gap-3">
               <input
@@ -507,19 +510,19 @@ export function OwnerWorkspace({
                 placeholder="Venue"
                 value={newEvtVenue}
                 onChange={(e) => setNewEvtVenue(e.target.value)}
-                className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
               <input
                 type="number"
                 placeholder="Target (FCFA)"
                 value={newEvtTarget}
                 onChange={(e) => setNewEvtTarget(e.target.value)}
-                className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
             <button
               type="submit"
-              className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
             >
               <Plus className="h-4 w-4" /> Create Event
             </button>
@@ -548,7 +551,7 @@ export function OwnerWorkspace({
               value={newBarName}
               onChange={(e) => setNewBarName(e.target.value)}
               required
-              className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
             <div className="grid grid-cols-2 gap-3">
               <input
@@ -556,19 +559,19 @@ export function OwnerWorkspace({
                 placeholder="Zone"
                 value={newBarZone}
                 onChange={(e) => setNewBarZone(e.target.value)}
-                className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
               <input
                 type="number"
                 placeholder="Drinks/hr"
                 value={newBarCap}
                 onChange={(e) => setNewBarCap(e.target.value)}
-                className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
             <button
               type="submit"
-              className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 text-xs font-semibold text-slate-900 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 text-xs font-semibold text-slate-900 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
               <Plus className="h-4 w-4" /> Add Bar Station
             </button>
@@ -674,7 +677,7 @@ export function OwnerWorkspace({
             value={newMemberName}
             onChange={(e) => setNewMemberName(e.target.value)}
             required
-            className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           />
           <input
             type="email"
@@ -682,12 +685,12 @@ export function OwnerWorkspace({
             value={newMemberEmail}
             onChange={(e) => setNewMemberEmail(e.target.value)}
             required
-            className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           />
           <select
             value={newMemberRole}
             onChange={(e) => setNewMemberRole(e.target.value as Role)}
-            className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           >
             <option value="manager">Event Manager</option>
             <option value="cashier">Cashier</option>
@@ -697,7 +700,7 @@ export function OwnerWorkspace({
           <select
             value={newMemberBar}
             onChange={(e) => setNewMemberBar(e.target.value)}
-            className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           >
             {state.bars.map((b) => (
               <option key={b.id} value={b.id}>
@@ -707,7 +710,7 @@ export function OwnerWorkspace({
           </select>
           <button
             type="submit"
-            className="min-h-[42px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
+            className="min-h-[44px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
           >
             Add & Assign to Event
           </button>
@@ -791,12 +794,12 @@ export function OwnerWorkspace({
             value={prodName}
             onChange={(e) => setProdName(e.target.value)}
             required
-            className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           />
           <select
             value={prodCat}
             onChange={(e) => setProdCat(e.target.value as ProductCategory)}
-            className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           >
             <option value="Cocktails">Cocktails</option>
             <option value="Beers & Cider">Beers & Cider</option>
@@ -810,20 +813,20 @@ export function OwnerWorkspace({
               placeholder="Price FCFA"
               value={prodPrice}
               onChange={(e) => setProdPrice(e.target.value)}
-              className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
             <input
               type="number"
               placeholder="Initial Stock"
               value={prodStock}
               onChange={(e) => setProdStock(e.target.value)}
-              className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
           <select
             value={prodBar}
             onChange={(e) => setProdBar(e.target.value)}
-            className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           >
             {state.bars.map((b) => (
               <option key={b.id} value={b.id}>
@@ -833,7 +836,7 @@ export function OwnerWorkspace({
           </select>
           <button
             type="submit"
-            className="min-h-[42px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
+            className="min-h-[44px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
           >
             Save Product
           </button>

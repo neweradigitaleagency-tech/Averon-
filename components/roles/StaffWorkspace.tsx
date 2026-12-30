@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 import { useAveron } from '@/lib/averon-store';
 import { formatDateTime } from '@/lib/format';
+import { COPY } from '@/lib/i18n';
 import { TeamCommunicationView } from '@/components/shared/TeamCommunicationView';
 import { VenueLayoutView } from '@/components/shared/VenueLayoutView';
 import {
@@ -826,7 +827,7 @@ function StaffTasksView({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={isFr ? 'Rechercher une tâche ou zone...' : 'Search tasks, category, or area...'}
-              className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
 
@@ -834,7 +835,7 @@ function StaffTasksView({
             aria-label="Filter by priority"
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value as 'All' | TaskPriority)}
-            className="min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
             <option value="All">{isFr ? 'Toutes priorités' : 'All Priorities'}</option>
             <option value="Urgent">Urgent</option>
@@ -1866,7 +1867,7 @@ function StaffProfileForm({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
 
@@ -1883,7 +1884,7 @@ function StaffProfileForm({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+221 77 000 00 00"
-              className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 tabular-nums focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 tabular-nums focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
         </div>
@@ -1891,7 +1892,7 @@ function StaffProfileForm({
         <div className="flex justify-end border-t border-slate-100 pt-4 dark:border-slate-800">
           <button
             type="submit"
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-slate-900 px-5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-slate-900 px-5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
           >
             <Check className="h-4 w-4" />
             {isFr ? 'Enregistrer les modifications' : 'Save Changes'}
@@ -1998,7 +1999,7 @@ function StaffSettingsView({
   onLogoutConfirmed: () => void;
 }) {
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
-  const isFr = preferences.language === 'fr';
+  const t = COPY[preferences.language];
 
   const handleThemeSelect = (mode: 'light' | 'dark' | 'system') => {
     onUpdatePreferences({ themePreference: mode });
@@ -2011,26 +2012,24 @@ function StaffSettingsView({
       <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 space-y-5 dark:border-slate-800 dark:bg-slate-900">
         <div>
           <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-            {isFr ? 'Apparence & Langue' : 'Appearance & Language'}
+            {t.settings.appearanceAndLanguage}
           </h2>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            {isFr
-              ? 'Ces préférences s’appliquent uniquement à votre espace personnel.'
-              : 'These preferences apply only to your personal Staff experience.'}
+            {t.settings.staff.note}
           </p>
         </div>
 
         {/* Theme Selector */}
         <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
           <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2.5">
-            {isFr ? 'Thème' : 'Theme'} ({isDark ? 'Dark' : 'Light'})
+            {t.settings.theme} ({isDark ? t.settings.dark : t.settings.light})
           </div>
           <div className="grid grid-cols-3 gap-2">
             {(
               [
-                { value: 'light', label: isFr ? 'Clair' : 'Light', icon: Sun },
-                { value: 'dark', label: isFr ? 'Sombre' : 'Dark', icon: Moon },
-                { value: 'system', label: isFr ? 'Système' : 'System', icon: Monitor },
+                { value: 'light', label: t.settings.light, icon: Sun },
+                { value: 'dark', label: t.settings.dark, icon: Moon },
+                { value: 'system', label: t.settings.system, icon: Monitor },
               ] as const
             ).map((opt) => {
               const Icon = opt.icon;
@@ -2059,7 +2058,7 @@ function StaffSettingsView({
         <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2.5">
             <Globe className="h-3.5 w-3.5" />
-            {isFr ? 'Langue de l’interface' : 'Language'}
+            {t.settings.interfaceLanguage}
           </div>
           <div className="grid grid-cols-2 gap-2">
             {(
@@ -2091,30 +2090,24 @@ function StaffSettingsView({
         {/* Notification Preferences */}
         <div className="border-t border-slate-100 pt-4 space-y-3 dark:border-slate-800">
           <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-            {isFr ? 'Préférences de notifications' : 'Notification Preferences'}
+            {t.settings.staff.notificationPreferences}
           </div>
           {(
             [
               {
                 key: 'notifyNewAssignments' as const,
-                title: isFr ? 'Nouvelles assignations' : 'New task assignments',
-                desc: isFr
-                  ? 'Alerter lorsqu’une tâche vous est assignée.'
-                  : 'Alert when management assigns a new task.',
+                title: t.settings.staff.toggleAssignments.title,
+                desc: t.settings.staff.toggleAssignments.desc,
               },
               {
                 key: 'notifyUrgentAnnouncements' as const,
-                title: isFr ? 'Annonces urgentes' : 'Urgent announcements',
-                desc: isFr
-                  ? 'Mise en avant immédiate des consignes critiques.'
-                  : 'Immediate alerts for critical floor updates.',
+                title: t.settings.staff.toggleUrgent.title,
+                desc: t.settings.staff.toggleUrgent.desc,
               },
               {
                 key: 'notifyScheduleChanges' as const,
-                title: isFr ? 'Changements d’horaires' : 'Schedule changes',
-                desc: isFr
-                  ? 'Notifier lors de mises à jour du programme.'
-                  : 'Notify when event timing or zones change.',
+                title: t.settings.staff.toggleSchedule.title,
+                desc: t.settings.staff.toggleSchedule.desc,
               },
             ] as const
           ).map((item) => {
@@ -2156,17 +2149,15 @@ function StaffSettingsView({
           <div className="flex items-center gap-2">
             <Shield className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-              {isFr ? 'Mot de passe & Sécurité' : 'Password & Security'}
+              {t.settings.staff.passwordSecurity}
             </h2>
           </div>
           <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-            {isFr
-              ? 'Cet espace fonctionne actuellement en mode démo hors-ligne sans authentification distante. La modification de mot de passe sera activée une fois le serveur d’authentification connecté.'
-              : 'This workspace is running in local demo mode without a connected auth backend. Password changes and MFA will activate once authentication is wired.'}
+            {t.settings.staff.passwordSecurityDesc}
           </p>
           <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-3 text-xs dark:border-slate-800 dark:bg-slate-800/60">
             <span className="text-slate-500 dark:text-slate-400">
-              {isFr ? 'Identifiant' : 'Account'}
+              {t.settings.staff.account}
             </span>
             <span className="font-medium text-slate-900 dark:text-white truncate ml-2">
               {staffEmail}
@@ -2178,20 +2169,18 @@ function StaffSettingsView({
           <div className="flex items-center gap-2">
             <HardDrive className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-              {isFr ? 'Gestion de session' : 'Session Management'}
+              {t.settings.staff.sessionManagement}
             </h2>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-800/60">
             <div>
               <div className="font-semibold text-slate-900 dark:text-white">
-                {effectiveOnline
-                  ? isFr ? 'Appareil synchronisé' : 'Current Device Synced'
-                  : isFr ? 'Mode hors-ligne · Opérations enregistrées localement' : 'Offline Mode · Operations saved locally'}
+                {effectiveOnline ? t.settings.staff.deviceSynced : t.settings.staff.offlineSaved}
               </div>
               <div className="text-slate-500 dark:text-slate-400 tabular-nums">
-                {isFr ? 'Dernière synchro :' : 'Last sync:'} {formatDateTime(lastSyncedAt)}
-                {queuedCount > 0 ? ` · ${queuedCount} ${isFr ? 'en attente' : 'pending'}` : ''}
+                {t.settings.staff.lastSyncLabel} {formatDateTime(lastSyncedAt)}
+                {queuedCount > 0 ? ` ${t.settings.staff.pendingSuffix(queuedCount)}` : ''}
               </div>
             </div>
             <button
@@ -2201,30 +2190,26 @@ function StaffSettingsView({
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
             >
               <RefreshCw className={cn('h-3.5 w-3.5', isSyncing && 'averon-spinner')} />
-              {effectiveOnline
-                ? isFr ? 'Synchroniser' : 'Sync Now'
-                : isFr ? 'Réessayer' : 'Retry Sync'}
+              {effectiveOnline ? t.settings.staff.syncNow : t.shell.retrySync}
             </button>
           </div>
 
           <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
             <div>
               <div className="text-sm font-medium text-slate-900 dark:text-white">
-                {isFr ? 'Déconnexion' : 'Log Out'}
+                {t.settings.staff.logoutHeading}
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400">
-                {isFr
-                  ? 'Met fin à votre session Staff et passe votre statut Hors service.'
-                  : 'Ends your active Staff shift session and sets duty status to Off Duty.'}
+                {t.settings.staff.logoutSessionDesc}
               </div>
             </div>
             <button
               type="button"
               onClick={() => setLogoutModalOpen(true)}
-              className="inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
             >
               <LogOut className="h-4 w-4" />
-              {isFr ? 'Se déconnecter' : 'Logout'}
+              {t.settings.logout}
             </button>
           </div>
         </section>
@@ -2254,12 +2239,10 @@ function StaffSettingsView({
                 id="logout-confirm-title"
                 className="font-display text-lg font-bold text-slate-900 dark:text-white"
               >
-                {isFr ? 'Confirmer la déconnexion ?' : 'Confirm Logout?'}
+                {t.settings.staff.confirmLogout}
               </h3>
               <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                {isFr
-                  ? 'Votre statut sera basculé sur Hors service. Vos tâches déjà sauvegardées localement restent conservées.'
-                  : 'Your duty status will switch to Off Duty. Any locally queued updates remain safely stored on this device.'}
+                {t.settings.staff.logoutDesc}
               </p>
               <div className="mt-5 flex justify-end gap-2">
                 <button
@@ -2267,7 +2250,7 @@ function StaffSettingsView({
                   onClick={() => setLogoutModalOpen(false)}
                   className="min-h-[44px] rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
-                  {isFr ? 'Annuler' : 'Cancel'}
+                  {t.common.cancel}
                 </button>
                 <button
                   type="button"
@@ -2277,7 +2260,7 @@ function StaffSettingsView({
                   }}
                   className="min-h-[44px] rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-500"
                 >
-                  {isFr ? 'Déconnecter' : 'Log Out'}
+                  {t.settings.staff.logOut}
                 </button>
               </div>
             </motion.div>

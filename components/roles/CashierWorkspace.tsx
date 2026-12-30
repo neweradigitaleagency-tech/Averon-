@@ -35,6 +35,7 @@ import {
   ProductCategory,
 } from '@/types/averon';
 import { cn } from '@/lib/utils';
+import { COPY } from '@/lib/i18n';
 
 const CATEGORIES: ('All' | ProductCategory)[] = [
   'All',
@@ -62,7 +63,9 @@ export function CashierWorkspace({
     recordCashMovement,
     closeCashSession,
     reportProductStock,
+    locale,
   } = useAveron();
+  const tx = COPY[locale].workspaces.cashier;
 
   // POS Cart & Controls
   const [selectedCat, setSelectedCat] = useState<'All' | ProductCategory>('All');
@@ -197,43 +200,43 @@ export function CashierWorkspace({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <MetricCard
             index={0}
-            title="Shift Collected"
+            title={tx.shiftCollected}
             value={formatFCFA(shiftCollected)}
             deltaText="+16%"
             trend="up"
-            subtitle={`Cashier: ${cashier.name}`}
+            subtitle={tx.cashierSubtitle(cashier.name)}
           />
           <MetricCard
             index={1}
-            title="Transactions"
+            title={tx.transactionsMetric}
             value={formatNumber(myOrders.length)}
-            deltaText={`${completedMyOrders.length} paid`}
+            deltaText={tx.paidCount(completedMyOrders.length)}
             trend="up"
-            subtitle="Personal shift count"
+            subtitle={tx.personalShiftCount}
           />
           <MetricCard
             index={2}
-            title="Validated Tickets"
+            title={tx.validatedTickets}
             value={formatNumber(validatedTickets)}
-            deltaText="Picked up"
+            deltaText={tx.pickedUpDelta}
             trend="up"
-            subtitle="Confirmed at bar pickup"
+            subtitle={tx.confirmedAtPickup}
           />
           <MetricCard
             index={3}
-            title="Pending Orders"
+            title={tx.pendingOrders}
             value={formatNumber(pendingOrders)}
-            deltaText={readyForPickup.length > 0 ? `${readyForPickup.length} ready` : 'In prep'}
+            deltaText={readyForPickup.length > 0 ? tx.readyCount(readyForPickup.length) : tx.inPrep}
             trend="neutral"
-            subtitle="Auto-synced with bar"
+            subtitle={tx.autoSyncedBar}
           />
           <MetricCard
             index={4}
-            title="Cash Register"
-            value={openSession ? 'Open' : 'Closed'}
-            deltaText={openSession ? formatFCFA(openSession.theoreticalBalance) : 'Locked'}
+            title={tx.cashRegisterMetric}
+            value={openSession ? tx.open : tx.closed}
+            deltaText={openSession ? formatFCFA(openSession.theoreticalBalance) : tx.locked}
             trend={openSession ? 'up' : 'down'}
-            subtitle={openSession ? 'Theoretical drawer balance' : 'Open register to track cash'}
+            subtitle={openSession ? tx.theoreticalDrawerBalance : tx.openRegisterToTrack}
             onClick={() => onNavigate('cash_register')}
           />
         </div>
@@ -242,15 +245,15 @@ export function CashierWorkspace({
         <section className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Quick Cashier Actions
+              {tx.quickActions}
             </span>
             <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => onNavigate('pos')}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
               >
-                <ShoppingBag className="h-4 w-4" /> New Sale (POS)
+                <ShoppingBag className="h-4 w-4" /> {tx.newSalePos}
               </button>
               <button
                 type="button"
@@ -258,26 +261,24 @@ export function CashierWorkspace({
                   if (readyForPickup[0]) validateTicketPickup(readyForPickup[0].id);
                   else onNavigate('transactions');
                 }}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               >
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                {readyForPickup.length > 0
-                  ? `Validate Ticket ${readyForPickup[0].ticketCode}`
-                  : 'Validate Ticket'}
+                {tx.validateTicket(readyForPickup.length > 0 ? readyForPickup[0].ticketCode : undefined)}
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('transactions')}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
               >
-                <CreditCard className="h-4 w-4" /> View Transactions
+                <CreditCard className="h-4 w-4" /> {tx.viewTransactions}
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('cash_register')}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
               >
-                <Wallet className="h-4 w-4" /> Access Cash Register
+                <Wallet className="h-4 w-4" /> {tx.accessCashRegister}
               </button>
             </div>
           </div>
@@ -287,12 +288,12 @@ export function CashierWorkspace({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           <div className="lg:col-span-5">
             <ChannelSplitBar
-              title="Payment Breakdown (Shift)"
+              title={tx.paymentBreakdownTitle}
               summaryMetrics={[
-                { label: 'Cash Collected', value: formatFCFA(cashTotal) },
+                { label: tx.cashCollected, value: formatFCFA(cashTotal) },
                 { label: 'Orange Money', value: formatFCFA(omTotal) },
-                { label: 'Card / Other', value: formatFCFA(cardTotal) },
-                { label: 'Avg Ticket', value: formatFCFA(completedMyOrders.length ? shiftCollected / completedMyOrders.length : 0) },
+                { label: tx.cardOther, value: formatFCFA(cardTotal) },
+                { label: tx.avgTicket, value: formatFCFA(completedMyOrders.length ? shiftCollected / completedMyOrders.length : 0) },
               ]}
               channels={[
                 {
@@ -315,10 +316,10 @@ export function CashierWorkspace({
           <section className="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Shift Alerts & Ready Pickups
+                {tx.shiftAlertsTitle}
               </h2>
               <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                {paymentIssues.length + readyForPickup.length} active
+                {tx.activeCount(paymentIssues.length + readyForPickup.length)}
               </span>
             </div>
 
@@ -330,7 +331,7 @@ export function CashierWorkspace({
                 >
                   <div>
                     <span className="font-mono font-bold text-emerald-800 dark:text-emerald-300">
-                      {o.ticketCode} Ready for Pickup
+                      {tx.readyForPickupText(o.ticketCode)}
                     </span>
                     <span className="mx-2 text-slate-400">·</span>
                     <span className="text-slate-700 dark:text-slate-300">
@@ -340,9 +341,9 @@ export function CashierWorkspace({
                   <button
                     type="button"
                     onClick={() => validateTicketPickup(o.id)}
-                    className="min-h-[34px] rounded-lg bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-500"
+                    className="min-h-[44px] rounded-lg bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-500"
                   >
-                    Confirm Pickup
+                    {tx.confirmPickup}
                   </button>
                 </div>
               ))}
@@ -368,16 +369,16 @@ export function CashierWorkspace({
                     <button
                       type="button"
                       onClick={() => retryOrderPayment(o.id, 'Cash')}
-                      className="min-h-[34px] rounded-lg bg-slate-900 px-3 py-1 text-xs font-semibold text-white dark:bg-emerald-600"
+                      className="min-h-[44px] rounded-lg bg-slate-900 px-3 py-1 text-xs font-semibold text-white dark:bg-emerald-600"
                     >
-                      Pay Cash
+                      {tx.payCash}
                     </button>
                     <button
                       type="button"
                       onClick={() => retryOrderPayment(o.id, 'Orange Money')}
-                      className="min-h-[34px] rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      className="min-h-[44px] rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     >
-                      Retry OM
+                      {tx.retryOM}
                     </button>
                   </div>
                 </div>
@@ -385,7 +386,7 @@ export function CashierWorkspace({
 
               {readyForPickup.length === 0 && paymentIssues.length === 0 && (
                 <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                  No payment errors or uncollected orders right now.
+                  {tx.noPaymentErrors}
                 </div>
               )}
             </div>
@@ -395,17 +396,17 @@ export function CashierWorkspace({
         {/* Recent Activity Table */}
         <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-            Recent Shift Activity
+            {tx.recentActivityTitle}
           </h2>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-100 text-slate-400 dark:border-slate-800">
-                  <th className="pb-2.5 font-medium">Ticket / Ref</th>
-                  <th className="pb-2.5 font-medium">Items</th>
-                  <th className="pb-2.5 font-medium">Bar Status</th>
-                  <th className="pb-2.5 font-medium">Payment</th>
-                  <th className="pb-2.5 font-medium text-right">Amount</th>
+                  <th className="pb-2.5 font-medium">{tx.colTicketRef}</th>
+                  <th className="pb-2.5 font-medium">{tx.colItems}</th>
+                  <th className="pb-2.5 font-medium">{tx.colBarStatus}</th>
+                  <th className="pb-2.5 font-medium">{tx.colPayment}</th>
+                  <th className="pb-2.5 font-medium text-right">{tx.colAmount}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -458,13 +459,13 @@ export function CashierWorkspace({
                   placeholder="Search drinks, bottles, snacks..."
                   value={posSearch}
                   onChange={(e) => setPosSearch(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
               <button
                 type="button"
                 onClick={() => setAnomalyProdId(state.products[0]?.id || '')}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
               >
                 <AlertCircle className="h-3.5 w-3.5" /> Report Stock Anomaly
               </button>
@@ -727,7 +728,7 @@ export function CashierWorkspace({
                 <select
                   value={anomalyProdId}
                   onChange={(e) => setAnomalyProdId(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 >
                   {state.products.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -756,7 +757,7 @@ export function CashierWorkspace({
                     setAnomalyProdId('');
                     setAnomalyReason('');
                   }}
-                  className="min-h-[42px] w-full rounded-xl bg-amber-600 text-xs font-semibold text-white hover:bg-amber-500"
+                  className="min-h-[44px] w-full rounded-xl bg-amber-600 text-xs font-semibold text-white hover:bg-amber-500"
                 >
                   Send Anomaly Alert to Manager & Bar
                 </button>
@@ -1080,7 +1081,7 @@ export function CashierWorkspace({
               <select
                 value={movType}
                 onChange={(e) => setMovType(e.target.value as 'in' | 'out')}
-                className="min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               >
                 <option value="out">Cash Out (Sortie)</option>
                 <option value="in">Cash In (Entrée)</option>
@@ -1092,7 +1093,7 @@ export function CashierWorkspace({
                 value={movAmount}
                 onChange={(e) => setMovAmount(e.target.value)}
                 required
-                className="min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
               <input
                 type="text"
@@ -1100,18 +1101,18 @@ export function CashierWorkspace({
                 value={movReason}
                 onChange={(e) => setMovReason(e.target.value)}
                 required
-                className="min-h-[42px] sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="min-h-[44px] sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
               <input
                 type="text"
                 placeholder="Authorized by"
                 value={movAuth}
                 onChange={(e) => setMovAuth(e.target.value)}
-                className="min-h-[42px] sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="min-h-[44px] sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
               <button
                 type="submit"
-                className="min-h-[42px] sm:col-span-2 rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
+                className="min-h-[44px] sm:col-span-2 rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
               >
                 Record Movement
               </button>
@@ -1397,14 +1398,14 @@ function ReceiptModal({
           <button
             type="button"
             onClick={() => window.print()}
-            className="flex-1 inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="flex-1 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           >
             <Printer className="h-3.5 w-3.5" /> Print Ticket
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 min-h-[42px] rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+            className="flex-1 min-h-[44px] rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
           >
             Done
           </button>

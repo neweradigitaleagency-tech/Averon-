@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { AveronProvider, useAveron } from '@/lib/averon-store';
 import { AveronShell } from '@/components/layout/AveronShell';
 import { OwnerWorkspace } from '@/components/roles/OwnerWorkspace';
@@ -14,6 +14,7 @@ import {
   UnifiedProfileView,
 } from '@/components/shared/ProfileAndSettingsViews';
 import { AnimatePresence } from 'motion/react';
+import { COPY } from '@/lib/i18n';
 import { RoleOnboardingFlow } from '@/components/onboarding/RoleOnboardingFlow';
 import { ServiceWorkerRegister } from '@/components/pwa/ServiceWorkerRegister';
 import { Role } from '@/types/averon';
@@ -24,53 +25,6 @@ const DEFAULT_TAB_BY_ROLE: Record<Role, string> = {
   cashier: 'dashboard',
   bartender: 'queue',
   staff: 'dashboard',
-};
-
-const PAGE_TITLES: Record<string, string> = {
-  'owner:dashboard': 'General metrics',
-  'owner:events_bars': 'Events & Bar Stations',
-  'owner:sales': 'Sales & Transaction Ledger',
-  'owner:spaces': 'Event Spaces & Venue Layout',
-  'owner:tasks': 'Event Tasks',
-  'owner:messages': 'Team Communication',
-  'owner:issues': 'Operational Issues & Reports',
-  'owner:team': 'Team & Role Management',
-  'owner:catalog': 'Products & Pricing',
-  'owner:reports': 'Stock Approvals & Reports',
-
-  'manager:dashboard': 'Operations Supervision',
-  'manager:bars_teams': 'Bars & Shift Teams',
-  'manager:orders_refunds': 'Live Orders & Refunds',
-  'manager:staff_mgmt': 'Staff Management',
-  'manager:tasks': 'Task Management',
-  'manager:messages': 'Team Communication',
-  'manager:issues': 'Issues & Reports',
-  'manager:spaces': 'Venue Layout & Spaces',
-  'manager:stock': 'Stock Adjustments',
-  'manager:incidents': 'Incidents & Event Closure',
-
-  'cashier:dashboard': 'Cashier Dashboard',
-  'cashier:pos': 'Point of Sale',
-  'cashier:catalog': 'Product Catalog',
-  'cashier:transactions': 'Transactions',
-  'cashier:cash_register': 'Cash Register',
-  'cashier:cash_history': 'Cash History',
-
-  'bartender:queue': 'Bar Preparation Queue',
-  'bartender:stock': 'Bar Stock & Rupture',
-  'bartender:history': 'Prepared History',
-
-  'staff:dashboard': 'Staff Dashboard',
-  'staff:tasks': 'My Tasks',
-  'staff:event_info': 'Event Information',
-  'staff:announcements': 'Announcements',
-  'staff:messages': 'Team Messages',
-  'staff:profile': 'My Profile',
-  'staff:settings': 'Settings',
-
-  notifications: 'Notifications',
-  account: 'My Profile',
-  settings: 'Settings',
 };
 
 const subscribeDarkClass = (callback: () => void) => {
@@ -89,7 +43,7 @@ const getDarkSnapshot = () =>
 const getServerDarkSnapshot = () => false;
 
 function AveronWorkspaceRouter() {
-  const { state, hydrated, pendingDeepLink } = useAveron();
+  const { state, hydrated, pendingDeepLink, locale } = useAveron();
   const [tabByRole, setTabByRole] = useState<Record<Role, string>>(DEFAULT_TAB_BY_ROLE);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const isDark = useSyncExternalStore(
@@ -130,7 +84,15 @@ function AveronWorkspaceRouter() {
   };
 
   const titleKey = `${state.activeRole}:${activeTab}`;
-  const pageTitle = PAGE_TITLES[titleKey] || PAGE_TITLES[activeTab] || 'General metrics';
+  const titles = COPY[locale].titles;
+  const pageTitle =
+    titles[titleKey as keyof typeof titles] ??
+    titles[activeTab as keyof typeof titles] ??
+    titles.dashboard;
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   if (!hydrated) {
     return (

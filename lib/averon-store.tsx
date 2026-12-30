@@ -53,6 +53,7 @@ import {
   TeamMember,
 } from '@/types/averon';
 import { createInitialAveronState } from '@/lib/seed-data';
+import { persistLocale, resolveInitialLocale, type Locale } from '@/lib/i18n';
 import {
   clearPersistedState,
   loadPersistedState,
@@ -215,6 +216,7 @@ interface AveronContextValue {
   // Unified Profile & Role-Specific Settings Actions
   updateMemberProfile: (updates: { name?: string; phone?: string; avatarUrl?: string | null }) => void;
   updateRolePreferences: (role: Role, prefs: Partial<RolePreferences>) => void;
+  locale: Locale;
 
   // Global Deep-Linking & Notifications
   pendingDeepLink: DeepLinkTarget | null;
@@ -334,16 +336,35 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
           messages: Array.isArray(saved.messages) ? saved.messages : defaults.messages,
           announcements: Array.isArray(saved.announcements) ? saved.announcements : defaults.announcements,
           auditLogs: Array.isArray(saved.auditLogs) ? saved.auditLogs : defaults.auditLogs,
-          staffPreferences: saved.staffPreferences || defaults.staffPreferences,
-          rolePreferences: saved.rolePreferences
-            ? {
-                owner: { ...defaults.rolePreferences.owner, ...saved.rolePreferences.owner },
-                manager: { ...defaults.rolePreferences.manager, ...saved.rolePreferences.manager },
-                cashier: { ...defaults.rolePreferences.cashier, ...saved.rolePreferences.cashier },
-                bartender: { ...defaults.rolePreferences.bartender, ...saved.rolePreferences.bartender },
-                staff: { ...defaults.rolePreferences.staff, ...saved.rolePreferences.staff },
-              }
-            : defaults.rolePreferences,
+          staffPreferences: (() => {
+            const base = saved.staffPreferences || defaults.staffPreferences;
+            const initialLocale = resolveInitialLocale(
+              saved.rolePreferences?.owner?.language ?? saved.staffPreferences?.language
+            );
+            persistLocale(initialLocale);
+            return { ...base, language: initialLocale };
+          })(),
+          rolePreferences: (() => {
+            const base = saved.rolePreferences
+              ? {
+                  owner: { ...defaults.rolePreferences.owner, ...saved.rolePreferences.owner },
+                  manager: { ...defaults.rolePreferences.manager, ...saved.rolePreferences.manager },
+                  cashier: { ...defaults.rolePreferences.cashier, ...saved.rolePreferences.cashier },
+                  bartender: { ...defaults.rolePreferences.bartender, ...saved.rolePreferences.bartender },
+                  staff: { ...defaults.rolePreferences.staff, ...saved.rolePreferences.staff },
+                }
+              : defaults.rolePreferences;
+            const initialLocale = resolveInitialLocale(
+              saved.rolePreferences?.owner?.language ?? saved.staffPreferences?.language
+            );
+            return {
+              owner: { ...base.owner, language: initialLocale },
+              manager: { ...base.manager, language: initialLocale },
+              cashier: { ...base.cashier, language: initialLocale },
+              bartender: { ...base.bartender, language: initialLocale },
+              staff: { ...base.staff, language: initialLocale },
+            };
+          })(),
           managerDelegation: saved.managerDelegation
             ? { ...defaults.managerDelegation, ...saved.managerDelegation }
             : defaults.managerDelegation,
@@ -1809,9 +1830,19 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
 
   const updateStaffPreferences = useCallback(
     (prefs: Partial<StaffPreferences>) => {
+      if (prefs.language) persistLocale(prefs.language);
       commitState((prev) => ({
         ...prev,
         staffPreferences: { ...prev.staffPreferences, ...prefs },
+        rolePreferences: prefs.language
+          ? {
+              owner: { ...prev.rolePreferences.owner, language: prefs.language },
+              manager: { ...prev.rolePreferences.manager, language: prefs.language },
+              cashier: { ...prev.rolePreferences.cashier, language: prefs.language },
+              bartender: { ...prev.rolePreferences.bartender, language: prefs.language },
+              staff: { ...prev.rolePreferences.staff, language: prefs.language },
+            }
+          : prev.rolePreferences,
       }));
     },
     [commitState]
@@ -2848,17 +2879,26 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
 
   const updateRolePreferences = useCallback(
     (role: Role, prefs: Partial<RolePreferences>) => {
+      if (prefs.language) persistLocale(prefs.language);
       commitState((prev) => ({
         ...prev,
-        rolePreferences: {
-          ...prev.rolePreferences,
-          [role]: { ...prev.rolePreferences[role], ...prefs },
-        },
-        staffPreferences:
-          role === 'staff'
+        rolePreferences: prefs.language
+          ? {
+              owner: { ...prev.rolePreferences.owner, ...(role === 'owner' ? prefs : {}), language: prefs.language },
+              manager: { ...prev.rolePreferences.manager, ...(role === 'manager' ? prefs : {}), language: prefs.language },
+              cashier: { ...prev.rolePreferences.cashier, ...(role === 'cashier' ? prefs : {}), language: prefs.language },
+              bartender: { ...prev.rolePreferences.bartender, ...(role === 'bartender' ? prefs : {}), language: prefs.language },
+              staff: { ...prev.rolePreferences.staff, ...(role === 'staff' ? prefs : {}), language: prefs.language },
+            }
+          : {
+              ...prev.rolePreferences,
+              [role]: { ...prev.rolePreferences[role], ...prefs },
+            },
+        staffPreferences: {
+          ...prev.staffPreferences,
+          ...(prefs.language ? { language: prefs.language } : {}),
+          ...(role === 'staff'
             ? {
-                ...prev.staffPreferences,
-                ...(prefs.language ? { language: prefs.language } : {}),
                 ...(prefs.themePreference ? { themePreference: prefs.themePreference } : {}),
                 ...(prefs.notifyNewAssignments !== undefined
                   ? { notifyNewAssignments: prefs.notifyNewAssignments }
@@ -2870,7 +2910,8 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
                   ? { notifyScheduleChanges: prefs.notifyScheduleChanges }
                   : {}),
               }
-            : prev.staffPreferences,
+            : {}),
+        },
       }));
     },
     [commitState]
@@ -2929,9 +2970,12 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
     [commitState, getCurrentActor]
   );
 
+  const locale: Locale = state.rolePreferences[state.activeRole]?.language ?? 'en';
+
   const value = useMemo<AveronContextValue>(
     () => ({
       state,
+      locale,
       hydrated,
       isOnline: browserOnline,
       effectiveOnline,
@@ -3005,6 +3049,7 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       state,
+      locale,
       hydrated,
       browserOnline,
       effectiveOnline,

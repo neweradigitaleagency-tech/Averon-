@@ -5,16 +5,23 @@ export function formatFCFA(amount: number): string {
   return `${sign}${formatted} F`;
 }
 
+function currentLocaleTag(): string {
+  if (typeof document !== 'undefined' && document.documentElement.lang) {
+    return document.documentElement.lang === 'fr' ? 'fr-FR' : 'en-US';
+  }
+  return typeof navigator !== 'undefined' ? navigator.language : 'en-US';
+}
+
 export function formatNumber(value: number): string {
-  return Math.round(value)
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return new Intl.NumberFormat(currentLocaleTag(), { maximumFractionDigits: 0 }).format(
+    Math.round(value)
+  );
 }
 
 export function formatShortTime(iso: string): string {
   try {
     const d = new Date(iso);
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleTimeString(currentLocaleTag(), { hour: '2-digit', minute: '2-digit' });
   } catch {
     return '--:--';
   }
@@ -23,7 +30,7 @@ export function formatShortTime(iso: string): string {
 export function formatDateTime(iso: string): string {
   try {
     const d = new Date(iso);
-    return d.toLocaleString([], {
+    return d.toLocaleString(currentLocaleTag(), {
       month: 'short',
       day: 'numeric',
       hour: '2-digit',

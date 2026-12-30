@@ -26,6 +26,7 @@ import { IssuesReportsView } from '@/components/shared/IssuesReportsView';
 import { VenueLayoutView } from '@/components/shared/VenueLayoutView';
 import { DeepLinkTarget } from '@/types/averon';
 import { cn } from '@/lib/utils';
+import { COPY } from '@/lib/i18n';
 
 export function ManagerWorkspace({
   activeTab,
@@ -44,7 +45,10 @@ export function ManagerWorkspace({
     resolveIncident,
     proposeEventClosure,
     triggerDeepLink,
+    locale,
   } = useAveron();
+  const tc = COPY[locale];
+  const tx = tc.workspaces.manager;
 
   const [incTitle, setIncTitle] = useState('');
   const [incSeverity, setIncSeverity] = useState<'Low' | 'Medium' | 'High'>('Medium');
@@ -88,62 +92,62 @@ export function ManagerWorkspace({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <MetricCard
             index={0}
-            title="Event Shift Revenue"
+            title={tx.eventShiftRevenue}
             value={formatFCFA(totalSales)}
             deltaText="+19%"
             trend="up"
-            subtitle={`${completedOrders.length} cleared orders`}
+            subtitle={tx.clearedOrders(completedOrders.length)}
           />
           <MetricCard
             index={1}
-            title="Active Bar Queue"
+            title={tx.activeBarQueue}
             value={formatNumber(activeQueueCount)}
-            deltaText="Live"
+            deltaText={tx.live}
             trend="neutral"
-            subtitle="Orders currently in prep"
+            subtitle={tx.ordersInPrep}
           />
           <MetricCard
             index={2}
-            title="Stock Approvals"
+            title={tx.stockApprovalsMetric}
             value={formatNumber(pendingAdjustments)}
-            deltaText={pendingAdjustments > 0 ? 'Action' : 'Clear'}
+            deltaText={pendingAdjustments > 0 ? tx.actionNeeded : tx.clear}
             trend={pendingAdjustments > 0 ? 'down' : 'up'}
-            subtitle="Bartender proposals awaiting review"
+            subtitle={tx.bartenderProposals}
           />
           <MetricCard
             index={3}
-            title="Open Incidents"
+            title={tx.openIncidents}
             value={formatNumber(openIncidents)}
-            deltaText={openIncidents > 0 ? 'Active' : 'Nominal'}
+            deltaText={openIncidents > 0 ? tx.active : tx.nominal}
             trend={openIncidents > 0 ? 'down' : 'up'}
-            subtitle="Floor & terminal issues"
+            subtitle={tx.floorTerminalIssues}
           />
           <MetricCard
             index={4}
-            title="Cash Variance Alerts"
+            title={tx.cashVarianceAlerts}
             value={formatNumber(closedVariances.length)}
-            deltaText={closedVariances.length ? 'Check' : '0 F'}
+            deltaText={closedVariances.length ? tx.check : '0 F'}
             trend={closedVariances.length ? 'down' : 'up'}
-            subtitle="Flagged from Cashier closes"
+            subtitle={tx.flaggedFromCloses}
           />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           <div className="lg:col-span-7">
             <SalesSplineChart
-              title="Operational Throughput"
-              subtitle="Live order cadence & sales across supervised stations"
-              primaryLabel="Cleared Sales"
+              title={tx.throughputTitle}
+              subtitle={tx.throughputSubtitle}
+              primaryLabel={tx.clearedSales}
               primaryValue={formatFCFA(totalSales)}
               primaryDelta="+15%"
-              secondaryLabel="Orders"
+              secondaryLabel={tx.orders}
               secondaryValue={formatNumber(eventOrders.length)}
               secondaryDelta="+9%"
               data={state.hourlySeries}
             />
           </div>
           <div className="lg:col-span-5">
-            <StationPerformanceTable title="Bar Station Output" rows={barRows} />
+            <StationPerformanceTable title={tx.barStationOutput} rows={barRows} />
           </div>
         </div>
 
@@ -171,7 +175,7 @@ export function ManagerWorkspace({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                      Operational Coordination Overview
+                      {tx.coordinationTitle}
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {activeEvent?.name} · {activeEvent?.status}
@@ -181,67 +185,67 @@ export function ManagerWorkspace({
                     <button
                       type="button"
                       onClick={() => onNavigate?.('tasks')}
-                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
                     >
-                      <ClipboardList className="h-3.5 w-3.5" /> Tasks
+                      <ClipboardList className="h-3.5 w-3.5" /> {tc.nav.items.tasks}
                     </button>
                     <button
                       type="button"
                       onClick={() => onNavigate?.('staff_mgmt')}
-                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
                     >
-                      <Users className="h-3.5 w-3.5" /> Staff
+                      <Users className="h-3.5 w-3.5" /> {tc.nav.items.staffMgmt}
                     </button>
                     <button
                       type="button"
                       onClick={() => onNavigate?.('messages')}
-                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
                     >
-                      <MessageSquare className="h-3.5 w-3.5" /> Messages
+                      <MessageSquare className="h-3.5 w-3.5" /> {tc.nav.items.messages}
                     </button>
                     <button
                       type="button"
                       onClick={() => onNavigate?.('issues')}
-                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
                     >
-                      <AlertTriangle className="h-3.5 w-3.5" /> Issues
+                      <AlertTriangle className="h-3.5 w-3.5" /> {tc.nav.items.issues}
                     </button>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-center">
                   <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
-                    <div className="text-[11px] text-slate-500">Total Staff</div>
+                    <div className="text-[11px] text-slate-500">{tx.totalStaff}</div>
                     <div className="mt-1 text-lg font-bold tabular-nums text-slate-900 dark:text-white">
                       {staffList.length}
                     </div>
                   </div>
                   <div className="rounded-xl bg-emerald-50/70 p-3 dark:bg-emerald-950/30">
-                    <div className="text-[11px] text-emerald-700 dark:text-emerald-300">On Duty</div>
+                    <div className="text-[11px] text-emerald-700 dark:text-emerald-300">{tx.onDuty}</div>
                     <div className="mt-1 text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
                       {staffOnDuty}
                     </div>
                   </div>
                   <div className="rounded-xl bg-amber-50/70 p-3 dark:bg-amber-950/30">
-                    <div className="text-[11px] text-amber-700 dark:text-amber-300">Pending</div>
+                    <div className="text-[11px] text-amber-700 dark:text-amber-300">{tx.pending}</div>
                     <div className="mt-1 text-lg font-bold tabular-nums text-amber-700 dark:text-amber-300">
                       {pendingTasks}
                     </div>
                   </div>
                   <div className="rounded-xl bg-sky-50/70 p-3 dark:bg-sky-950/30">
-                    <div className="text-[11px] text-sky-700 dark:text-sky-300">In Progress</div>
+                    <div className="text-[11px] text-sky-700 dark:text-sky-300">{tx.inProgress}</div>
                     <div className="mt-1 text-lg font-bold tabular-nums text-sky-700 dark:text-sky-300">
                       {inProgressTasks}
                     </div>
                   </div>
                   <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
-                    <div className="text-[11px] text-slate-500">Completed</div>
+                    <div className="text-[11px] text-slate-500">{tx.completed}</div>
                     <div className="mt-1 text-lg font-bold tabular-nums text-slate-900 dark:text-white">
                       {completedTasks}
                     </div>
                   </div>
                   <div className="rounded-xl bg-rose-50/70 p-3 dark:bg-rose-950/30">
-                    <div className="text-[11px] text-rose-700 dark:text-rose-300">Urgent / Issues</div>
+                    <div className="text-[11px] text-rose-700 dark:text-rose-300">{tx.urgentIssues}</div>
                     <div className="mt-1 text-lg font-bold tabular-nums text-rose-700 dark:text-rose-300">
                       {urgentTasks + unresolvedIssues}
                     </div>
@@ -253,19 +257,19 @@ export function ManagerWorkspace({
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
                     <Megaphone className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                    Recent Announcements
+                    {tx.recentAnnouncements}
                   </h2>
                   <button
                     type="button"
                     onClick={() => onNavigate?.('messages')}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400"
+                    className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400"
                   >
-                    Broadcast <ArrowRight className="h-3.5 w-3.5" />
+                    {tx.broadcast} <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
                 <div className="space-y-2.5">
                   {recentAnns.length === 0 ? (
-                    <p className="text-xs text-slate-400">No announcements published yet.</p>
+                    <p className="text-xs text-slate-400">{tx.noAnnouncements}</p>
                   ) : (
                     recentAnns.map((ann) => (
                       <div key={ann.id} className="rounded-xl border border-slate-100 p-3 text-xs dark:border-slate-800">
@@ -288,7 +292,7 @@ export function ManagerWorkspace({
         {/* Live Cashier & Bartender Productivity Feed */}
         <section className="rounded-2xl border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-            Cashier & Bartender Live Activity
+            {tx.liveActivityTitle}
           </h2>
           <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {state.team
@@ -303,12 +307,12 @@ export function ManagerWorkspace({
                       {m.name}
                     </span>
                     <span className="text-[11px] font-semibold capitalize text-emerald-600 dark:text-emerald-400">
-                      {m.role}
+                      {tc.roles[m.role]}
                     </span>
                   </div>
                   <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                    <span>{m.ordersHandled} handled</span>
-                    <span>Avg {m.avgSpeedSeconds}s</span>
+                    <span>{tx.handledCount(m.ordersHandled)}</span>
+                    <span>{tx.avgSpeed(m.avgSpeedSeconds)}</span>
                   </div>
                 </div>
               ))}
@@ -718,13 +722,13 @@ export function ManagerWorkspace({
           value={incTitle}
           onChange={(e) => setIncTitle(e.target.value)}
           required
-          className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+          className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
         />
         <div className="grid grid-cols-2 gap-3">
           <select
             value={incSeverity}
             onChange={(e) => setIncSeverity(e.target.value as 'Low' | 'Medium' | 'High')}
-            className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           >
             <option value="Low">Low</option>
             <option value="Medium">Medium</option>
@@ -733,7 +737,7 @@ export function ManagerWorkspace({
           <select
             value={incBar}
             onChange={(e) => setIncBar(e.target.value)}
-            className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           >
             {state.bars.map((b) => (
               <option key={b.id} value={b.id}>
@@ -751,7 +755,7 @@ export function ManagerWorkspace({
         />
         <button
           type="submit"
-          className="min-h-[42px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
+          className="min-h-[44px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
         >
           Log Incident
         </button>

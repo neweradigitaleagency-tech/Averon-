@@ -41,6 +41,7 @@ import { useAveron } from '@/lib/averon-store';
 import { PWAInstallButton } from '@/components/pwa/PWAInstallButton';
 import { AveronLogo } from '@/components/brand/AveronLogo';
 import { AveronButton, AveronIconButton } from '@/components/ui/averon-button';
+import { COPY } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 export interface NavItem {
@@ -193,13 +194,7 @@ export function getRoleNavigation(
   ];
 }
 
-const ROLE_OPTIONS: { value: Role; label: string }[] = [
-  { value: 'owner', label: 'Owner' },
-  { value: 'manager', label: 'Event Manager' },
-  { value: 'cashier', label: 'Cashier' },
-  { value: 'bartender', label: 'Bartender' },
-  { value: 'staff', label: 'Staff' },
-];
+const ROLE_VALUES: Role[] = ['owner', 'manager', 'cashier', 'bartender', 'staff'];
 
 interface AveronShellProps {
   activeTab: string;
@@ -229,7 +224,9 @@ export function AveronShell({
     isSyncing,
     toasts,
     dismissToast,
+    locale,
   } = useAveron();
+  const t = COPY[locale];
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -325,7 +322,7 @@ export function AveronShell({
       ).length
     : 0;
 
-  const sections = getRoleNavigation(
+  const rawSections = getRoleNavigation(
     state.activeRole,
     unreadNotifs,
     pendingBarOrders,
@@ -334,6 +331,66 @@ export function AveronShell({
     openIssuesCount,
     unreadMessagesCount
   );
+  // Libellés canoniques EN de getRoleNavigation traduits via COPY[locale].
+  const sectionTitleFor = (title: string) =>
+    ({
+      Personal: t.nav.sections.personal,
+      Workspace: t.nav.sections.workspace,
+      'Cash Management': t.nav.sections.cashManagement,
+      Overview: t.nav.sections.overview,
+      'Event Operations': t.nav.sections.eventOperations,
+      Organization: t.nav.sections.organization,
+      Operations: t.nav.sections.operations,
+      Coordination: t.nav.sections.coordination,
+      Supervision: t.nav.sections.supervision,
+      'Bar Station': t.nav.sections.barStation,
+      'Staff Workspace': t.nav.sections.staffWorkspace,
+      Account: t.nav.sections.account,
+    })[title] ?? title;
+  const itemLabelFor = (item: NavItem) => {
+    if (item.id === 'dashboard') {
+      if (state.activeRole === 'owner') return t.nav.items.ownerDashboard;
+      if (state.activeRole === 'manager') return t.nav.items.managerDashboard;
+      return t.nav.items.dashboard;
+    }
+    const byLabel: Record<string, string> = {
+      Notifications: t.nav.items.notifications,
+      'My Profile': t.nav.items.profile,
+      Settings: t.nav.items.settings,
+      'Point of Sale': t.nav.items.pos,
+      Catalog: t.nav.items.catalog,
+      'Products & Prices': t.nav.items.ownerCatalog,
+      Transactions: t.nav.items.transactions,
+      'Cash Register': t.nav.items.cashRegister,
+      'Cash History': t.nav.items.cashHistory,
+      'Events & Bars': t.nav.items.eventsBars,
+      'Sales & Ledger': t.nav.items.sales,
+      'Event Spaces': t.nav.items.spaces,
+      'Venue Map': t.nav.items.managerSpaces,
+      Tasks: t.nav.items.tasks,
+      'My Tasks': t.nav.items.staffTasks,
+      Communication: t.nav.items.communication,
+      Messages: t.nav.items.messages,
+      'Issues & Reports': t.nav.items.issues,
+      'Team & Roles': t.nav.items.team,
+      'Stock & Reports': t.nav.items.reports,
+      'Bars & Teams': t.nav.items.barsTeams,
+      'Orders & Refunds': t.nav.items.ordersRefunds,
+      Staff: t.nav.items.staffMgmt,
+      'Stock Approvals': t.nav.items.stockApprovals,
+      'Incidents & Closure': t.nav.items.incidents,
+      'Bar Queue': t.nav.items.queue,
+      'Bar Stock': t.nav.items.barStock,
+      'Prepared History': t.nav.items.preparedHistory,
+      'Event Information': t.nav.items.eventInfo,
+      Announcements: t.nav.items.announcements,
+    };
+    return byLabel[item.label] ?? item.label;
+  };
+  const sections = rawSections.map((section) => ({
+    title: sectionTitleFor(section.title),
+    items: section.items.map((item) => ({ ...item, label: itemLabelFor(item) })),
+  }));
   const allFlatItems = sections.flatMap((s) => s.items);
   const primaryMobileTabs = allFlatItems.slice(0, 4);
   const queuedCount = state.syncQueue.filter((q) => q.status === 'queued').length;
@@ -347,7 +404,8 @@ export function AveronShell({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const roleLabel = ROLE_OPTIONS.find((r) => r.value === state.activeRole)?.label || 'Owner';
+  const roleLabel = t.roles[state.activeRole] ?? t.roles.owner;
+  const roleOptions = ROLE_VALUES.map((value) => ({ value, label: t.roles[value] }));
 
   // Re-clic sur l’entrée active = retour en haut (parité Hub MOB-02).
   const handleSelectTab = (tabId: string) => {
@@ -362,7 +420,7 @@ export function AveronShell({
       <div className="mx-auto flex min-h-screen max-w-[1600px] gap-0 shell-desktop:gap-4 shell-desktop:p-4">
         {/* Desktop & Tablet Sidebar */}
         <aside
-          aria-label="Primary Workspace Navigation"
+          aria-label={t.shell.primaryWorkspaceNavigation}
           className={cn(
             'hidden shell-desktop:flex flex-col justify-between overflow-hidden rounded-[var(--radius-shell)] border border-[var(--averon-color-border)] bg-[var(--averon-surface)] shadow-[var(--averon-shadow-card)] transition-[width,padding] duration-[280ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none dark:border-slate-800 dark:bg-slate-900 sticky top-4 h-[calc(100dvh-2rem)] shrink-0',
             collapsed ? 'w-[74px] p-2' : 'w-[228px] p-4'
@@ -381,11 +439,11 @@ export function AveronShell({
                   <button
                     type="button"
                     onClick={handleToggleCollapse}
-                    onMouseEnter={showRailTip('Expand sidebar')}
+                    onMouseEnter={showRailTip(t.shell.expandSidebar)}
                     onMouseLeave={hideRailTip}
-                    onFocus={showRailTip('Expand sidebar')}
+                    onFocus={showRailTip(t.shell.expandSidebar)}
                     onBlur={hideRailTip}
-                    aria-label="Expand sidebar"
+                    aria-label={t.shell.expandSidebar}
                     className="averon-hit group relative flex h-11 w-11 items-center justify-center rounded-full transition-transform hover:scale-[1.03]"
                   >
                     <span className="transition-opacity duration-150 group-hover:opacity-0 group-focus-visible:opacity-0">
@@ -407,7 +465,7 @@ export function AveronShell({
 
               {!collapsed && (
                 <AveronIconButton
-                  label="Collapse sidebar"
+                  label={t.shell.collapseSidebar}
                   variant="ghost"
                   onClick={handleToggleCollapse}
                   className="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
@@ -505,9 +563,9 @@ export function AveronShell({
             {(() => {
               const syncLabel = effectiveOnline
                 ? queuedCount > 0
-                  ? `Sync (${queuedCount})`
-                  : 'Synced Live'
-                : 'Offline · Retry Sync';
+                  ? t.shell.syncPending(queuedCount)
+                  : t.shell.syncedLive
+                : t.shell.offlineRetry;
               return (
                 <button
                   type="button"
@@ -568,7 +626,7 @@ export function AveronShell({
           <header className="averon-gutter-x sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-[#f5f6f8]/90 pb-3 pt-[max(0.75rem,var(--averon-safe-top))] backdrop-blur-md shell-desktop:static shell-desktop:border-none shell-desktop:bg-transparent shell-desktop:pb-2 shell-desktop:pt-[max(1rem,var(--averon-safe-top))] shell-desktop:backdrop-blur-none dark:border-slate-800 dark:bg-black/90">
             <div className="flex items-center gap-3 min-w-0">
               <AveronIconButton
-                label="Open navigation menu"
+                label={t.shell.openNavigation}
                 variant="secondary"
                 onClick={() => setMobileMenuOpen(true)}
                 className="shell-desktop:hidden"
@@ -592,7 +650,7 @@ export function AveronShell({
                   aria-hidden="true"
                 />
                 <select
-                  aria-label="Select active event"
+                  aria-label={t.shell.selectActiveEvent}
                   value={state.activeEventId}
                   onChange={(e) => setActiveEventId(e.target.value)}
                   className="min-h-[44px] appearance-none rounded-[var(--radius-control)] border border-slate-200 bg-white pl-8 pr-8 text-[13px] font-medium text-slate-700 transition-colors hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 max-w-[190px] truncate"
@@ -612,14 +670,14 @@ export function AveronShell({
               {/* Role Switcher */}
               <div className="relative">
                 <select
-                  aria-label="Switch active role"
+                  aria-label={t.shell.selectActiveRole}
                   value={state.activeRole}
                   onChange={(e) => setActiveRole(e.target.value as Role)}
                   className="min-h-[44px] appearance-none rounded-[var(--radius-control)] border border-emerald-500/30 bg-white pl-3 pr-8 text-[13px] font-semibold text-slate-900 transition-colors hover:border-emerald-500 dark:border-emerald-500/40 dark:bg-slate-900 dark:text-white"
                 >
-                  {ROLE_OPTIONS.map((opt) => (
+                  {roleOptions.map((opt) => (
                     <option key={opt.value} value={opt.value}>
-                      Role: {opt.label}
+                      {t.shell.roleOption(opt.label)}
                     </option>
                   ))}
                 </select>
@@ -638,13 +696,13 @@ export function AveronShell({
                   className="hidden sm:inline-flex"
                 >
                   <ClipboardCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>Setup Guide</span>
+                  <span>{t.shell.setupGuide}</span>
                 </AveronButton>
               )}
 
               {/* Dark Mode Switch */}
               <AveronIconButton
-                label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                label={isDark ? t.shell.switchToLight : t.shell.switchToDark}
                 variant="secondary"
                 onClick={onToggleDark}
               >
@@ -667,8 +725,7 @@ export function AveronShell({
               <div className="flex items-center gap-2">
                 <CloudOff className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                 <span>
-                  <strong>Offline Mode</strong> — Operations are saved locally
-                  {queuedCount > 0 ? ` (${queuedCount} pending)` : ''}.
+                  <strong>{t.shell.offlineBannerTitle}</strong> — {t.shell.offlineBannerDesc(queuedCount)}
                 </span>
               </div>
               <button
@@ -678,7 +735,7 @@ export function AveronShell({
                 className="inline-flex items-center gap-1.5 font-semibold underline underline-offset-2 hover:no-underline disabled:opacity-60"
               >
                 <RefreshCw className={cn('h-3.5 w-3.5', isSyncing && 'averon-spinner')} />
-                {isSyncing ? 'Checking...' : 'Retry Sync'}
+                {isSyncing ? t.shell.checking : t.shell.retrySync}
               </button>
             </div>
           )}
@@ -714,7 +771,7 @@ export function AveronShell({
             <motion.aside
               role="dialog"
               aria-modal="true"
-              aria-label="Navigation"
+              aria-label={t.shell.navigation}
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
@@ -731,7 +788,7 @@ export function AveronShell({
                     </div>
                   </div>
                   <AveronIconButton
-                    label="Close navigation menu"
+                    label={t.shell.closeNavigation}
                     variant="ghost"
                     onClick={() => setMobileMenuOpen(false)}
                     className="text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
@@ -742,7 +799,7 @@ export function AveronShell({
 
                 {/* Mobile Event Switcher */}
                 <div className="mt-4">
-                  <label className="text-[11px] font-semibold text-slate-400">Active Event</label>
+                  <label className="text-[11px] font-semibold text-slate-400">{t.shell.activeEvent}</label>
                   <select
                     value={state.activeEventId}
                     onChange={(e) => setActiveEventId(e.target.value)}
@@ -811,7 +868,7 @@ export function AveronShell({
                     className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                   >
                     <ClipboardCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                    Setup
+                    {t.shell.setup}
                   </button>
                 )}
                 <PWAInstallButton />
@@ -823,7 +880,7 @@ export function AveronShell({
 
       {/* Mobile Bottom Thumb-Zone Tab Bar (<= 15% height cap) */}
       <nav
-        aria-label="Mobile quick navigation"
+        aria-label={t.shell.mobileQuickNavigation}
         className="fixed bottom-[max(0.75rem,var(--averon-safe-bottom))] left-3 right-3 z-40 mx-auto grid max-w-[24rem] grid-cols-4 rounded-full border border-slate-200/80 bg-white/95 p-1.5 shadow-[var(--averon-shadow-raised)] backdrop-blur-md shell-desktop:hidden dark:border-slate-800 dark:bg-slate-900/95"
       >
         {primaryMobileTabs.map((item) => {
@@ -888,7 +945,7 @@ export function AveronShell({
                 )}
               </div>
               <AveronIconButton
-                label="Dismiss notification"
+                label={COPY[locale].shell.dismissNotification}
                 variant="ghost"
                 onClick={() => dismissToast(t.id)}
                 className="h-11 w-11 text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200"

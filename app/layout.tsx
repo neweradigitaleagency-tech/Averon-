@@ -78,7 +78,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('averon_theme');var d=t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';if(d){document.documentElement.classList.add('dark');}}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('averon_theme');var d=t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';if(d){document.documentElement.classList.add('dark');}var l=localStorage.getItem('averon_locale');if(l!=='fr'&&l!=='en'){l=((navigator.language||'en').toLowerCase().indexOf('fr')===0?'fr':'en');}document.documentElement.lang=l;}catch(e){}})();`,
           }}
         />
       </head>

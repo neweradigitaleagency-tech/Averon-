@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAveron } from '@/lib/averon-store';
 import { formatDateTime, formatElapsed } from '@/lib/format';
+import { COPY } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 // Strict separation: Bartender workspace NEVER shows selling prices, revenue totals, or financial KPIs.
@@ -23,7 +24,9 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
     startOrderPrep,
     markOrderReady,
     reportProductStock,
+    locale,
   } = useAveron();
+  const t = COPY[locale].workspaces.bartender;
 
   const [selectedBarId, setSelectedBarId] = useState<string>('all');
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -72,7 +75,7 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
               )}
             >
-              All Assigned Bars
+              {t.allAssignedBars}
             </button>
             {state.bars.map((bar) => (
               <button
@@ -93,16 +96,16 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
 
           <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
             <span>
-              Incoming: <strong className="text-slate-900 dark:text-white">{pendingQueue.length}</strong>
+              {t.incoming}: <strong className="text-slate-900 dark:text-white">{pendingQueue.length}</strong>
             </span>
             <span>
-              Preparing:{' '}
+              {t.preparing}:{' '}
               <strong className="text-amber-600 dark:text-amber-400">
                 {acceptedQueue.length + preparingQueue.length}
               </strong>
             </span>
             <span>
-              Ready: <strong className="text-emerald-600 dark:text-emerald-400">{readyQueue.length}</strong>
+              {t.ready}: <strong className="text-emerald-600 dark:text-emerald-400">{readyQueue.length}</strong>
             </span>
           </div>
         </div>
@@ -111,10 +114,10 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
           {/* Column 1: Incoming Pending */}
           <QueueColumn
-            title="Incoming Orders"
+            title={t.incomingOrders}
             count={pendingQueue.length}
             accentClass="text-sky-600 dark:text-sky-400"
-            emptyText="Waiting for new POS tickets..."
+            emptyText={t.waitingTickets}
           >
             {pendingQueue.map((o) => (
               <div
@@ -144,7 +147,7 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
                   onClick={() => acceptOrder(o.id)}
                   className="min-h-[44px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
                 >
-                  Accept Order
+                  {t.acceptOrder}
                 </button>
               </div>
             ))}
@@ -152,10 +155,10 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
 
           {/* Column 2: Accepted */}
           <QueueColumn
-            title="Accepted"
+            title={t.accepted}
             count={acceptedQueue.length}
             accentClass="text-indigo-600 dark:text-indigo-400"
-            emptyText="No accepted tickets waiting."
+            emptyText={t.noAccepted}
           >
             {acceptedQueue.map((o) => (
               <div
@@ -183,7 +186,7 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
                   onClick={() => startOrderPrep(o.id)}
                   className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-500"
                 >
-                  <Play className="h-3.5 w-3.5" /> Start Preparation
+                  <Play className="h-3.5 w-3.5" /> {t.startPreparation}
                 </button>
               </div>
             ))}
@@ -191,10 +194,10 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
 
           {/* Column 3: Preparing */}
           <QueueColumn
-            title="Preparing Now"
+            title={t.preparingNow}
             count={preparingQueue.length}
             accentClass="text-amber-600 dark:text-amber-400"
-            emptyText="Station clear."
+            emptyText={t.stationClear}
           >
             {preparingQueue.map((o) => (
               <div
@@ -211,7 +214,7 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
                   </span>
                 </div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Bartender: {o.bartenderName || 'Assigned'}
+                  {t.bartenderPrefix(o.bartenderName || t.assigned)}
                 </div>
                 <ul className="space-y-1 text-xs font-medium text-slate-800 dark:text-slate-200">
                   {o.items.map((item) => (
@@ -226,7 +229,7 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
                   onClick={() => markOrderReady(o.id)}
                   className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-500"
                 >
-                  <CheckCircle2 className="h-4 w-4" /> Mark Order Ready
+                  <CheckCircle2 className="h-4 w-4" /> {t.markOrderReady}
                 </button>
               </div>
             ))}
@@ -234,10 +237,10 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
 
           {/* Column 4: Ready for Pickup */}
           <QueueColumn
-            title="Ready at Counter"
+            title={t.readyAtCounter}
             count={readyQueue.length}
             accentClass="text-emerald-600 dark:text-emerald-400"
-            emptyText="No drinks waiting for pickup."
+            emptyText={t.noDrinksWaiting}
           >
             {readyQueue.map((o) => (
               <div
@@ -249,7 +252,7 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
                     {o.ticketCode}
                   </span>
                   <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                    Cashier & Staff Notified
+                    {t.cashierStaffNotified}
                   </span>
                 </div>
                 <ul className="space-y-1 text-xs text-slate-700 dark:text-slate-300">
@@ -280,11 +283,10 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                Bar Inventory & Rupture Controls
+                {t.inventoryTitle}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Declare available quantities, signal immediate out-of-stock (rupture), or propose
-                stock adjustments.
+                {t.inventoryDesc}
               </p>
             </div>
             <select
@@ -292,7 +294,7 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
               onChange={(e) => setSelectedBarId(e.target.value)}
               className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
-              <option value="all">All Bars</option>
+              <option value="all">{t.allBars}</option>
               {state.bars.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
@@ -327,7 +329,7 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
                             : 'text-emerald-600 dark:text-emerald-400'
                       )}
                     >
-                      {p.isOutOfStock || p.stock === 0 ? 'RUPTURE (0)' : `${p.stock} available`}
+                      {p.isOutOfStock || p.stock === 0 ? t.ruptureZero : t.availableCount(p.stock)}
                     </span>
 
                     <button
@@ -337,9 +339,9 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
                         setAdjustQty(String(p.stock));
                         setAdjustReason('');
                       }}
-                      className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
                     >
-                      <SlidersHorizontal className="h-3.5 w-3.5" /> Adjust Qty
+                      <SlidersHorizontal className="h-3.5 w-3.5" /> {t.adjustQty}
                     </button>
 
                     {!p.isOutOfStock && (
@@ -349,13 +351,13 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
                           reportProductStock(
                             p.id,
                             0,
-                            'Bartender signaled immediate stock depletion',
+                            t.ruptureReason,
                             'rupture'
                           )
                         }
-                        className="inline-flex min-h-[34px] items-center gap-1 rounded-xl bg-rose-600 px-3 py-1 text-xs font-semibold text-white hover:bg-rose-500"
+                        className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-rose-600 px-3 py-1 text-xs font-semibold text-white hover:bg-rose-500"
                       >
-                        <PackageMinus className="h-3.5 w-3.5" /> Signal Rupture
+                        <PackageMinus className="h-3.5 w-3.5" /> {t.signalRupture}
                       </button>
                     )}
                   </div>
@@ -373,7 +375,7 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
               reportProductStock(
                 adjustProductId,
                 Math.max(0, Number(adjustQty) || 0),
-                adjustReason.trim() || 'Bartender physical bar count declaration',
+                adjustReason.trim() || t.adjustmentDefaultReason,
                 'adjustment'
               );
               setAdjustProductId('');
@@ -384,33 +386,33 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
           >
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
               <AlertTriangle className="h-4 w-4 text-amber-500" />
-              <span>Declare Quantity / Adjustment</span>
+              <span>{t.declareTitle}</span>
             </div>
             <select
               value={adjustProductId}
               onChange={(e) => setAdjustProductId(e.target.value)}
               required
-              className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
-              <option value="">Select product...</option>
+              <option value="">{t.selectProduct}</option>
               {state.products.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} (System: {p.stock})
+                  {t.systemStock(p.name, p.stock)}
                 </option>
               ))}
             </select>
             <input
               type="number"
               min={0}
-              placeholder="Actual available quantity"
+              placeholder={t.actualQtyPlaceholder}
               value={adjustQty}
               onChange={(e) => setAdjustQty(e.target.value)}
               required
-              className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
             <textarea
               rows={2}
-              placeholder="Reason (e.g. cold room restock, broken bottle)"
+              placeholder={t.reasonPlaceholder}
               value={adjustReason}
               onChange={(e) => setAdjustReason(e.target.value)}
               required
@@ -418,15 +420,15 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
             />
             <button
               type="submit"
-              className="min-h-[42px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
+              className="min-h-[44px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
             >
-              Submit Stock Proposal
+              {t.submitProposal}
             </button>
           </form>
 
           <section className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
             <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Recent Stock Proposals
+              {t.recentProposals}
             </h3>
             <div className="mt-3 space-y-2.5 text-xs">
               {state.stockAdjustments.slice(0, 5).map((a) => (
@@ -455,19 +457,19 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
       <div className="flex items-center gap-2">
         <Wine className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
         <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-          Prepared Orders History
+          {t.historyTitle}
         </h2>
       </div>
       <div className="mt-4 overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-slate-100 text-slate-400 dark:border-slate-800">
-              <th className="pb-2.5 font-medium">Ticket</th>
-              <th className="pb-2.5 font-medium">Bar Station</th>
-              <th className="pb-2.5 font-medium">Items Prepared</th>
-              <th className="pb-2.5 font-medium">Prepared By</th>
-              <th className="pb-2.5 font-medium">Status</th>
-              <th className="pb-2.5 font-medium text-right">Completed At</th>
+              <th className="pb-2.5 font-medium">{t.colTicket}</th>
+              <th className="pb-2.5 font-medium">{t.colBarStation}</th>
+              <th className="pb-2.5 font-medium">{t.colItems}</th>
+              <th className="pb-2.5 font-medium">{t.colPreparedBy}</th>
+              <th className="pb-2.5 font-medium">{t.colStatus}</th>
+              <th className="pb-2.5 font-medium text-right">{t.colCompletedAt}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -481,10 +483,10 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
                   {o.items.map((i) => `${i.qty}x ${i.name}`).join(', ')}
                 </td>
                 <td className="py-3 text-slate-600 dark:text-slate-300">
-                  {o.bartenderName || 'Bar Team'}
+                  {o.bartenderName || t.barTeam}
                 </td>
                 <td className="py-3 font-semibold text-emerald-600 dark:text-emerald-400">
-                  {o.fulfillmentStatus}
+                  {o.fulfillmentStatus === 'Picked Up' ? t.statusPickedUp : t.statusReady}
                 </td>
                 <td className="py-3 text-right tabular-nums text-slate-500">
                   {formatDateTime(o.readyAt || o.createdAt)}

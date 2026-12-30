@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "test:shell": "python scripts/verify-averon-shell.py",
+    "test:i18n": "python scripts/verify-i18n.py",
     "clean": "next clean"
   },
   "dependencies": {

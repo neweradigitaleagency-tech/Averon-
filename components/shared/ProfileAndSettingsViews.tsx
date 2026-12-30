@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useAveron } from '@/lib/averon-store';
 import { formatDateTime } from '@/lib/format';
+import { COPY } from '@/lib/i18n';
 import { Role, RolePreferences } from '@/types/averon';
 import { cn } from '@/lib/utils';
 
@@ -175,7 +176,7 @@ function ProfileFormInner({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
           <div>
@@ -188,7 +189,7 @@ function ProfileFormInner({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+221 77 000 00 00"
-              className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
         </div>
@@ -197,13 +198,13 @@ function ProfileFormInner({
           <button
             type="button"
             onClick={handleCancel}
-            className="min-h-[42px] rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+            className="min-h-[44px] rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-slate-900 px-5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-slate-900 px-5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
           >
             <Check className="h-4 w-4" /> Save Changes
           </button>
@@ -281,7 +282,9 @@ export function RoleSettingsView({
     updateRolePreferences,
     updateManagerDelegation,
     pushToast,
+    locale,
   } = useAveron();
+  const t = COPY[locale];
 
   const role = state.activeRole;
   const prefs = state.rolePreferences[role];
@@ -291,13 +294,35 @@ export function RoleSettingsView({
     updateRolePreferences(role, { [key]: !prefs[key] });
   };
 
+  const toggleCopyByTitle: Record<string, { title: string; desc: string }> = {
+    'In-App Notifications': t.settings.toggles.inApp,
+    'Sound Notifications': t.settings.toggles.sound,
+    'Email Notifications': t.settings.toggles.email,
+    'Operational Issue Alerts': t.settings.toggles.operationalIssueAlerts,
+    'Task Completion Alerts': t.settings.toggles.taskCompletionAlerts,
+    'Payment & Variance Alerts': t.settings.toggles.paymentVarianceAlerts,
+    'Default Task Approval': t.settings.toggles.defaultTaskApproval,
+    'Staff Issue Reports': t.settings.toggles.staffIssueReports,
+    'Task Status Changes': t.settings.toggles.taskStatusChanges,
+    'Team Communication Alerts': t.settings.toggles.teamCommunicationAlerts,
+    'Task Assignments': t.settings.toggles.taskAssignments,
+    'Urgent Announcements': t.settings.toggles.urgentAnnouncements,
+    'Direct & Group Messages': t.settings.toggles.directGroupMessages,
+    'Payment Alerts': t.settings.toggles.paymentAlerts,
+    'Cash Session Alerts': t.settings.toggles.cashSessionAlerts,
+    'Event Announcements': t.settings.toggles.eventAnnouncements,
+    'New Bar Orders': t.settings.toggles.newBarOrders,
+    'Order Status Alerts': t.settings.toggles.orderStatusAlerts,
+    'Low Stock Alerts': t.settings.toggles.lowStockAlerts,
+  };
+
   const renderToggle = (key: keyof RolePreferences, title: string, desc: string) => {
     const val = Boolean(prefs[key]);
     return (
       <div key={key} className="flex items-center justify-between gap-4 py-2">
         <div className="min-w-0">
-          <div className="text-sm font-medium text-slate-900 dark:text-white">{title}</div>
-          <div className="text-xs text-slate-500 dark:text-slate-400">{desc}</div>
+          <div className="text-sm font-medium text-slate-900 dark:text-white">{toggleCopyByTitle[title]?.title ?? title}</div>
+          <div className="text-xs text-slate-500 dark:text-slate-400">{toggleCopyByTitle[title]?.desc ?? desc}</div>
         </div>
         <button
           type="button"
@@ -326,23 +351,23 @@ export function RoleSettingsView({
       <section className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-5 dark:border-slate-800 dark:bg-slate-900">
         <div>
           <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-            Personal Settings — {ROLE_LABELS[role]}
+            {t.settings.personalSettings(t.roles[role])}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Persisted independently per role without affecting other accounts.
+            {t.settings.persistedPerRole}
           </p>
         </div>
 
         <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
           <div className="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2">
-            Appearance
+            {t.settings.appearance}
           </div>
           <div className="grid grid-cols-3 gap-2">
             {(
               [
-                { value: 'light', label: 'Light', icon: Sun },
-                { value: 'dark', label: 'Dark', icon: Moon },
-                { value: 'system', label: 'System', icon: Monitor },
+                { value: 'light', label: t.settings.light, icon: Sun },
+                { value: 'dark', label: t.settings.dark, icon: Moon },
+                { value: 'system', label: t.settings.system, icon: Monitor },
               ] as const
             ).map((opt) => {
               const Icon = opt.icon;
@@ -356,7 +381,7 @@ export function RoleSettingsView({
                     onApplyThemeMode(opt.value);
                   }}
                   className={cn(
-                    'flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold',
+                    'flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold',
                     active
                       ? 'border-slate-900 bg-slate-900 text-white dark:border-emerald-500 dark:bg-emerald-600'
                       : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
@@ -371,7 +396,7 @@ export function RoleSettingsView({
 
         <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2">
-            <Globe className="h-3.5 w-3.5" /> Language
+            <Globe className="h-3.5 w-3.5" /> {t.settings.language}
           </div>
           <div className="grid grid-cols-2 gap-2">
             {(['en', 'fr'] as const).map((lang) => (
@@ -403,7 +428,7 @@ export function RoleSettingsView({
       <div className="space-y-5">
         <section className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-2 dark:border-slate-800 dark:bg-slate-900">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-            {ROLE_LABELS[role]} Notification Preferences
+            {t.roles[role]} · {t.settings.notifications}
           </h3>
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {role === 'owner' && (
@@ -450,17 +475,17 @@ export function RoleSettingsView({
           <section className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-6 space-y-3 dark:border-emerald-900/60 dark:bg-emerald-950/20">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
               <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              Event Manager Delegated Permissions
+              {t.settings.delegatedTitle}
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300">
-              Control which venue and operational permissions are granted to the Event Manager.
+              {t.settings.delegatedDesc}
             </p>
             {(
               [
-                { key: 'canManageSpaceAssignments' as const, label: 'Allow Manager to assign staff to venue spaces' },
-                { key: 'canEditEventSpaces' as const, label: 'Allow Manager to edit venue spaces & floor plan' },
-                { key: 'canManageStaffCategories' as const, label: 'Allow Manager to update staff categories' },
-                { key: 'canApproveTasks' as const, label: 'Allow Manager to approve completed tasks' },
+                { key: 'canManageSpaceAssignments' as const, label: t.settings.delegAssignSpaces },
+                { key: 'canEditEventSpaces' as const, label: t.settings.delegEditSpaces },
+                { key: 'canManageStaffCategories' as const, label: t.settings.delegStaffCategories },
+                { key: 'canApproveTasks' as const, label: t.settings.delegApproveTasks },
               ] as const
             ).map((item) => {
               const checked = state.managerDelegation[item.key];
@@ -484,22 +509,21 @@ export function RoleSettingsView({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
               <Shield className="h-4 w-4 text-emerald-600" />
-              Security, Sync & Session
+              {t.settings.securitySync}
             </div>
             <button
               type="button"
               onClick={syncNow}
               disabled={isSyncing}
-              className="inline-flex min-h-[34px] items-center gap-1 rounded-xl bg-slate-900 px-3 text-xs font-semibold text-white disabled:opacity-40 dark:bg-emerald-600"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-slate-900 px-3 text-xs font-semibold text-white disabled:opacity-40 dark:bg-emerald-600"
             >
               <RefreshCw className={cn('h-3 w-3', isSyncing && 'averon-spinner')} />{' '}
-              {effectiveOnline ? 'Sync' : 'Retry Sync'}
+              {effectiveOnline ? t.settings.syncShort : t.shell.retrySync}
             </button>
           </div>
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span className="inline-flex items-center gap-1.5">
-              <HardDrive className="h-3.5 w-3.5" /> Last sync: {formatDateTime(state.lastSyncedAt)}
-              {queuedCount > 0 ? ` (${queuedCount} pending)` : ''}
+              <HardDrive className="h-3.5 w-3.5" /> {t.settings.lastSync(formatDateTime(state.lastSyncedAt), queuedCount)}
             </span>
           </div>
           <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -509,7 +533,7 @@ export function RoleSettingsView({
                 onClick={onOpenOnboarding}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
               >
-                Launch Role Onboarding
+                {t.settings.launchOnboarding}
               </button>
             )}
             <button
@@ -517,20 +541,20 @@ export function RoleSettingsView({
               onClick={resetDemoData}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rose-200 px-3 text-xs font-semibold text-rose-700 dark:border-rose-900/60 dark:text-rose-300"
             >
-              <RotateCcw className="h-3.5 w-3.5" /> Reset Demo Data
+              <RotateCcw className="h-3.5 w-3.5" /> {t.settings.resetDemoData}
             </button>
             <button
               type="button"
               onClick={() =>
                 pushToast({
-                  title: 'Demo Logout Simulated',
-                  description: 'Connect an authentication provider for live session termination.',
+                  title: t.settings.demoLogoutTitle,
+                  description: t.settings.demoLogoutDesc,
                   tone: 'info',
                 })
               }
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
             >
-              <LogOut className="h-3.5 w-3.5" /> Logout
+              <LogOut className="h-3.5 w-3.5" /> {t.settings.logout}
             </button>
           </div>
         </section>

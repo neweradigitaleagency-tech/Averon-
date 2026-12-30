@@ -526,7 +526,7 @@ function TaskEditorModal({
           placeholder="Task title"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+          className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
         />
 
         <textarea
@@ -541,7 +541,7 @@ function TaskEditorModal({
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value as TaskCategory)}
-            className="min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           >
             {TASK_CATEGORIES.map((c) => (
               <option key={c} value={c}>
@@ -552,7 +552,7 @@ function TaskEditorModal({
           <select
             value={priority}
             onChange={(e) => setPriority(e.target.value as TaskPriority)}
-            className="min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           >
             <option value="Low">Low</option>
             <option value="Medium">Medium</option>
@@ -565,7 +565,7 @@ function TaskEditorModal({
           <select
             value={spaceId}
             onChange={(e) => setSpaceId(e.target.value)}
-            className="min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           >
             <option value="">General Area</option>
             {spaces.map((s) => (
@@ -578,7 +578,7 @@ function TaskEditorModal({
             type="datetime-local"
             value={deadline}
             onChange={(e) => setDeadline(e.target.value)}
-            className="min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           />
         </div>
 
@@ -640,7 +640,7 @@ function TaskEditorModal({
         <button
           type="submit"
           disabled={assignedToIds.length === 0}
-          className="min-h-[42px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-40 dark:bg-emerald-600"
+          className="min-h-[44px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-40 dark:bg-emerald-600"
         >
           {initial ? 'Save Task Updates' : 'Create & Notify Staff'}
         </button>

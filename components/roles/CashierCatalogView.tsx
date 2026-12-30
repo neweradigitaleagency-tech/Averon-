@@ -217,7 +217,7 @@ export function CashierCatalogView() {
               placeholder="Search catalog items..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
 
@@ -225,7 +225,7 @@ export function CashierCatalogView() {
             aria-label="Filter catalog category"
             value={catFilter}
             onChange={(e) => setCatFilter(e.target.value as 'All' | ProductCategory)}
-            className="min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
             <option value="All">All Categories</option>
             {CATEGORIES.map((c) => (
@@ -239,7 +239,7 @@ export function CashierCatalogView() {
         <button
           type="button"
           onClick={openCreateForm}
-          className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
         >
           <Plus className="h-4 w-4" />
           Add New Item
@@ -409,7 +409,7 @@ export function CashierCatalogView() {
                     placeholder="e.g. Daiquiri Fraise"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="mt-1 w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
                 </div>
 
@@ -421,7 +421,7 @@ export function CashierCatalogView() {
                     <select
                       value={category}
                       onChange={(e) => setCategory(e.target.value as ProductCategory)}
-                      className="mt-1 w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     >
                       {CATEGORIES.map((c) => (
                         <option key={c} value={c}>
@@ -437,7 +437,7 @@ export function CashierCatalogView() {
                     <select
                       value={barId}
                       onChange={(e) => setBarId(e.target.value)}
-                      className="mt-1 w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     >
                       {state.bars.map((b) => (
                         <option key={b.id} value={b.id}>
@@ -459,7 +459,7 @@ export function CashierCatalogView() {
                       required
                       value={price}
                       onChange={(e) => setPrice(e.target.value)}
-                      className="mt-1 w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
                   </div>
                   <div>
@@ -475,7 +475,7 @@ export function CashierCatalogView() {
                         setStock(e.target.value);
                         if (Number(e.target.value) > 0) setIsOutOfStock(false);
                       }}
-                      className="mt-1 w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
                   </div>
                 </div>
@@ -490,7 +490,7 @@ export function CashierCatalogView() {
                       min={1}
                       value={lowStockThreshold}
                       onChange={(e) => setLowStockThreshold(e.target.value)}
-                      className="mt-1 w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
                   </div>
                   <div>
@@ -502,7 +502,7 @@ export function CashierCatalogView() {
                       min={5}
                       value={prepSeconds}
                       onChange={(e) => setPrepSeconds(e.target.value)}
-                      className="mt-1 w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
                   </div>
                 </div>
@@ -521,13 +521,13 @@ export function CashierCatalogView() {
                   <button
                     type="button"
                     onClick={() => setShowForm(false)}
-                    className="min-h-[42px] rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                    className="min-h-[44px] rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="min-h-[42px] rounded-xl bg-slate-900 px-5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                    className="min-h-[44px] rounded-xl bg-slate-900 px-5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
                   >
                     {editingId ? 'Save Changes' : 'Add to Catalog'}
                   </button>
