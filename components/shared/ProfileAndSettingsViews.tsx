@@ -279,6 +279,7 @@ export function RoleSettingsView({
     syncNow,
     isSyncing,
     resetDemoData,
+    backendReady,
     updateRolePreferences,
     updateManagerDelegation,
     pushToast,
@@ -536,13 +537,15 @@ export function RoleSettingsView({
                 {t.settings.launchOnboarding}
               </button>
             )}
-            <button
-              type="button"
-              onClick={resetDemoData}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rose-200 px-3 text-xs font-semibold text-rose-700 dark:border-rose-900/60 dark:text-rose-300"
-            >
-              <RotateCcw className="h-3.5 w-3.5" /> {t.settings.resetDemoData}
-            </button>
+            {!backendReady && (
+              <button
+                type="button"
+                onClick={resetDemoData}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rose-200 px-3 text-xs font-semibold text-rose-700 dark:border-rose-900/60 dark:text-rose-300"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> {t.settings.resetDemoData}
+              </button>
+            )}
             <button
               type="button"
               onClick={() =>

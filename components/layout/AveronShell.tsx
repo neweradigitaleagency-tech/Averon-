@@ -217,7 +217,8 @@ export function AveronShell({
 }: AveronShellProps) {
   const {
     state,
-    setActiveRole,
+    setActiveMemberId,
+    setActiveOrganizationId,
     setActiveEventId,
     effectiveOnline,
     syncNow,
@@ -225,6 +226,11 @@ export function AveronShell({
     toasts,
     dismissToast,
     locale,
+    backendReady,
+    backendEmpty,
+    hydrated,
+    simulateOffline,
+    setSimulateOffline,
   } = useAveron();
   const t = COPY[locale];
 
@@ -641,8 +647,22 @@ export function AveronShell({
               </div>
             </div>
 
-            {/* Right Controls: Event Switcher, Role Switcher, Offline Toggle, Dark Mode, PWA Install */}
+            {/* Right Controls: Org Switcher, Event Switcher, Actor Switcher, Offline Toggle, Dark Mode, PWA Install */}
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {state.organizations.length > 1 && (
+                <select
+                  aria-label={locale === 'fr' ? 'Organisation active' : 'Active organization'}
+                  value={state.activeOrganizationId}
+                  onChange={(e) => setActiveOrganizationId(e.target.value)}
+                  className="min-h-[44px] rounded-[var(--radius-control)] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 max-w-[180px]"
+                >
+                  {state.organizations.map((org) => (
+                    <option key={org.id} value={org.id}>
+                      {org.name}
+                    </option>
+                  ))}
+                </select>
+              )}
               {/* Event Selector */}
               <div className="relative hidden sm:block">
                 <Calendar
@@ -667,17 +687,23 @@ export function AveronShell({
                 />
               </div>
 
-              {/* Role Switcher */}
+              {/* Actor Switcher (demo identity until auth lands — the server re-derives the role) */}
               <div className="relative">
                 <select
-                  aria-label={t.shell.selectActiveRole}
-                  value={state.activeRole}
-                  onChange={(e) => setActiveRole(e.target.value as Role)}
-                  className="min-h-[44px] appearance-none rounded-[var(--radius-control)] border border-emerald-500/30 bg-white pl-3 pr-8 text-[13px] font-semibold text-slate-900 transition-colors hover:border-emerald-500 dark:border-emerald-500/40 dark:bg-slate-900 dark:text-white"
+                  aria-label={locale === 'fr' ? 'Agir en tant que' : 'Acting as'}
+                  title={locale === 'fr' ? 'Agir en tant que (démo — authentification à venir)' : 'Acting as (demo — authentication coming later)'}
+                  value={
+                    state.activeMemberId ??
+                    state.team.find((m) => m.role === state.activeRole)?.id ??
+                    state.team[0]?.id ??
+                    ''
+                  }
+                  onChange={(e) => setActiveMemberId(e.target.value)}
+                  className="min-h-[44px] appearance-none rounded-[var(--radius-control)] border border-emerald-500/30 bg-white pl-3 pr-8 text-[13px] font-semibold text-slate-900 transition-colors hover:border-emerald-500 dark:border-emerald-500/40 dark:bg-slate-900 dark:text-white max-w-[210px]"
                 >
-                  {roleOptions.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {t.shell.roleOption(opt.label)}
+                  {state.team.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} · {t.roles[m.role] ?? m.role}
                     </option>
                   ))}
                 </select>
@@ -699,6 +725,16 @@ export function AveronShell({
                   <span>{t.shell.setupGuide}</span>
                 </AveronButton>
               )}
+
+              {/* Simulate Offline Toggle (real: queues ops in the outbox) */}
+              <AveronIconButton
+                label={locale === 'fr' ? 'Simuler le mode hors ligne' : 'Simulate offline mode'}
+                variant="secondary"
+                onClick={() => setSimulateOffline(!simulateOffline)}
+                className={simulateOffline ? 'bg-amber-100 dark:bg-amber-950/60' : undefined}
+              >
+                <CloudOff className="h-4 w-4 text-amber-500" />
+              </AveronIconButton>
 
               {/* Dark Mode Switch */}
               <AveronIconButton
@@ -737,6 +773,27 @@ export function AveronShell({
                 <RefreshCw className={cn('h-3.5 w-3.5', isSyncing && 'averon-spinner')} />
                 {isSyncing ? t.shell.checking : t.shell.retrySync}
               </button>
+            </div>
+          )}
+
+          {hydrated && !backendReady && (
+            <div
+              role="status"
+              className="mx-[max(1rem,var(--averon-safe-left))] mr-[max(1rem,var(--averon-safe-right))] mt-2 rounded-[var(--radius-control)] border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs text-sky-900 sm:mx-[max(1.5rem,var(--averon-safe-left))] sm:mr-[max(1.5rem,var(--averon-safe-right))] shell-desktop:mx-[max(2rem,var(--averon-safe-left))] shell-desktop:mr-[max(2rem,var(--averon-safe-right))] dark:border-sky-800/70 dark:bg-sky-950/40 dark:text-sky-200"
+            >
+              {locale === 'fr'
+                ? 'Backend non connecté — mode démo local. Les données restent sur cet appareil jusqu’à l’application des migrations Supabase.'
+                : 'Backend not connected — local demo mode. Data stays on this device until the Supabase migrations are applied.'}
+            </div>
+          )}
+          {hydrated && backendReady && backendEmpty && (
+            <div
+              role="status"
+              className="mx-[max(1rem,var(--averon-safe-left))] mr-[max(1rem,var(--averon-safe-right))] mt-2 rounded-[var(--radius-control)] border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900 sm:mx-[max(1.5rem,var(--averon-safe-left))] sm:mr-[max(1.5rem,var(--averon-safe-right))] shell-desktop:mx-[max(2rem,var(--averon-safe-left))] shell-desktop:mr-[max(2rem,var(--averon-safe-right))] dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-200"
+            >
+              {locale === 'fr'
+                ? 'Base connectée mais vide — terminez la configuration pour créer votre organisation.'
+                : 'Database connected but empty — finish setup to create your organization.'}
             </div>
           )}
 

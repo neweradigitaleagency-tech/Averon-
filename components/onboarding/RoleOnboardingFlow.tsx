@@ -61,6 +61,9 @@ export function RoleOnboardingFlow({
     updateMemberProfile,
     addTeamMember,
     pushToast,
+    bootstrapOrganization,
+    backendReady,
+    backendEmpty,
   } = useAveron();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
 
@@ -165,7 +168,8 @@ export function RoleOnboardingFlow({
     setDisplayName(deriveNameFromEmail(ssoEmail) || memberForRole?.name || '');
     pushToast({
       title: `Signed in via ${provider === 'google' ? 'Google' : 'Microsoft'} (Demo)`,
-      description: 'SSO verified locally — configure OAuth in production for live sign-in.',
+      description:
+        'Authentication is deferred by product decision — this demo step does not sign you in. OAuth will be wired with real accounts later.',
       tone: 'info',
     });
     goTo(2); // SSO skips manual email code step just like Notion
@@ -206,6 +210,12 @@ export function RoleOnboardingFlow({
     const code = otp.join('');
     if (code.length < 6) {
       setOtpError('Enter the 6-digit verification code to continue.');
+      return;
+    }
+    // No email is actually sent (authentication deferred): the demo code shown
+    // in this prototype is required instead of accepting any 6 digits.
+    if (code !== DEMO_VERIFICATION_CODE) {
+      setOtpError(`Demo code is ${DEMO_VERIFICATION_CODE} (no email is sent in this prototype).`);
       return;
     }
     if (!displayName.trim()) {
@@ -269,18 +279,44 @@ export function RoleOnboardingFlow({
     }
   };
 
-  const handleFinish = () => {
-    // 1. Switch active role to the onboarded role
-    setActiveRole(role);
-
-    // 2. Apply profile edits directly to the matching team member in live state
+  const handleFinish = async () => {
     const finalName = displayName.trim() || deriveNameFromEmail(email) || memberForRole?.name;
-    if (memberForRole && finalName) {
-      updateMemberProfile({
-        name: finalName,
-        phone: phone.trim(),
-        avatarUrl,
+
+    if (backendReady && backendEmpty) {
+      // Connected but empty database: create the real organization + owner
+      // member + first event server-side, then continue in that workspace.
+      const existingEvent = state.events[0];
+      const ok = await bootstrapOrganization({
+        organizationName: state.organizations[0]?.name || `${finalName || 'Averon'} Events`,
+        ownerName: finalName || 'Owner',
+        ownerEmail: email.trim(),
+        ownerPhone: phone.trim() || undefined,
+        eventName: existingEvent?.name ?? 'Main Event',
+        venue: existingEvent?.venue ?? '',
+        dateLabel: existingEvent?.dateLabel ?? '',
+        targetRevenue: existingEvent?.targetRevenue ?? 0,
       });
+      if (!ok) {
+        pushToast({
+          title: 'Setup failed',
+          description: 'The server could not create your organization. Check the backend connection and retry.',
+          tone: 'error',
+        });
+        return;
+      }
+      if (avatarUrl) updateMemberProfile({ avatarUrl });
+    } else {
+      // 1. Switch active role to the onboarded role
+      setActiveRole(role);
+
+      // 2. Apply profile edits directly to the matching team member in live state
+      if (memberForRole && finalName) {
+        updateMemberProfile({
+          name: finalName,
+          phone: phone.trim(),
+          avatarUrl,
+        });
+      }
     }
 
     // 3. Persist any teammates invited by Owner / Manager

@@ -41,15 +41,23 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
     return () => clearInterval(id);
   }, []);
 
+  const actor = state.team.find((m) => m.id === state.activeMemberId) ?? state.team.find((m) => m.role === 'bartender');
+  const assignedBarId = actor?.role === 'bartender' ? actor.assignedBarId : undefined;
+  const visibleBars = assignedBarId
+    ? state.bars.filter((b) => b.id === assignedBarId)
+    : state.bars.filter((b) => b.eventId === state.activeEventId);
+  const effectiveBarId = assignedBarId ?? selectedBarId;
+  const visibleProducts = state.products.filter((p) => visibleBars.some((b) => b.id === p.barId));
+
   const barOrders = useMemo(
     () =>
       state.orders.filter(
         (o) =>
           o.eventId === state.activeEventId &&
           o.paymentStatus === 'Completed' &&
-          (selectedBarId === 'all' || o.barId === selectedBarId)
+          (effectiveBarId === 'all' || o.barId === effectiveBarId)
       ),
-    [state.orders, state.activeEventId, selectedBarId]
+    [state.orders, state.activeEventId, effectiveBarId]
   );
 
   const pendingQueue = barOrders.filter((o) => o.fulfillmentStatus === 'Pending');
@@ -66,19 +74,21 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
         {/* Bar Station Filter + Live Queue Summary (No Financial Data) */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setSelectedBarId('all')}
-              className={cn(
-                'min-h-[44px] rounded-xl px-3.5 text-xs font-semibold transition-colors',
-                selectedBarId === 'all'
-                  ? 'bg-slate-900 text-white dark:bg-emerald-600'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
-              )}
-            >
-              {t.allAssignedBars}
-            </button>
-            {state.bars.map((bar) => (
+            {!assignedBarId && (
+              <button
+                type="button"
+                onClick={() => setSelectedBarId('all')}
+                className={cn(
+                  'min-h-[44px] rounded-xl px-3.5 text-xs font-semibold transition-colors',
+                  selectedBarId === 'all'
+                    ? 'bg-slate-900 text-white dark:bg-emerald-600'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                )}
+              >
+                {t.allAssignedBars}
+              </button>
+            )}
+            {visibleBars.map((bar) => (
               <button
                 key={bar.id}
                 type="button"
@@ -278,8 +288,8 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
 
   // BAR STOCK & RUPTURE MANAGEMENT (Zero prices shown)
   if (activeTab === 'stock') {
-    const filteredProducts = state.products.filter(
-      (p) => selectedBarId === 'all' || p.barId === selectedBarId
+    const filteredProducts = visibleProducts.filter(
+      (p) => effectiveBarId === 'all' || p.barId === effectiveBarId
     );
 
     return (
@@ -295,12 +305,12 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
               </p>
             </div>
             <select
-              value={selectedBarId}
+              value={effectiveBarId}
               onChange={(e) => setSelectedBarId(e.target.value)}
               className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
-              <option value="all">{t.allBars}</option>
-              {state.bars.map((b) => (
+              {!assignedBarId && <option value="all">{t.allBars}</option>}
+              {visibleBars.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
                 </option>
@@ -408,7 +418,7 @@ export function BartenderWorkspace({ activeTab }: { activeTab: string }) {
               className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
               <option value="">{t.selectProduct}</option>
-              {state.products.map((p) => (
+              {visibleProducts.map((p) => (
                 <option key={p.id} value={p.id}>
                   {t.systemStock(p.name, p.stock)}
                 </option>

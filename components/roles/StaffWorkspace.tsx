@@ -156,13 +156,17 @@ export function StaffWorkspace({
     markNotificationRead,
     updateStaffProfile,
     updateStaffPreferences,
+    validateTicketPickup,
     clearDeepLink,
     pushToast,
   } = useAveron();
 
   const staffMember = useMemo(
-    () => state.team.find((m) => m.role === 'staff') || state.team[0],
-    [state.team]
+    () =>
+      state.team.find((m) => m.id === state.activeMemberId && m.role === 'staff') ||
+      state.team.find((m) => m.role === 'staff') ||
+      state.team[0],
+    [state.team, state.activeMemberId]
   );
 
   const activeEvent = useMemo(
@@ -202,13 +206,28 @@ export function StaffWorkspace({
         .filter(
           (n) =>
             n.targetRoles.includes('staff') &&
-            (n.category === 'task' || n.category === 'announcement' || n.category === 'system')
+            (n.category === 'task' || n.category === 'announcement' || n.category === 'system' || n.category === 'order')
         )
         .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
     [state.notifications]
   );
 
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [pickupQuery, setPickupQuery] = useState('');
+
+  const readyOrders = useMemo(
+    () =>
+      state.orders.filter(
+        (o) =>
+          o.eventId === state.activeEventId &&
+          o.fulfillmentStatus === 'Ready' &&
+          (!staffMember?.assignedBarId || o.barId === staffMember.assignedBarId),
+      ),
+    [state.orders, state.activeEventId, staffMember],
+  );
+  const filteredReadyOrders = pickupQuery.trim()
+    ? readyOrders.filter((o) => o.ticketCode.toLowerCase().includes(pickupQuery.trim().toLowerCase()))
+    : readyOrders;
   const effectiveTaskId =
     selectedTaskId || (deepLink?.entityType === 'task' && activeTab === 'tasks' ? deepLink.entityId || null : null);
   const selectedTask = useMemo(
@@ -249,6 +268,48 @@ export function StaffWorkspace({
   return (
     <>
       {activeTab === 'dashboard' && (
+        <>
+        <section className="mb-4 rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+              {isFr ? 'Ramassage des tickets prêts' : 'Ready ticket pickup'}
+            </h2>
+            <input
+              type="text"
+              value={pickupQuery}
+              onChange={(e) => setPickupQuery(e.target.value)}
+              placeholder="#AV-…"
+              aria-label={isFr ? 'Rechercher un ticket' : 'Search ticket code'}
+              className="min-h-[44px] w-40 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            />
+          </div>
+          {filteredReadyOrders.length === 0 ? (
+            <p className="mt-3 text-xs text-slate-400">
+              {isFr ? 'Aucun ticket prêt à ramasser.' : 'No ready tickets to pick up.'}
+            </p>
+          ) : (
+            <div className="mt-3 space-y-2">
+              {filteredReadyOrders.map((o) => (
+                <div key={o.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs dark:border-emerald-900/60 dark:bg-emerald-950/30">
+                  <div>
+                    <span className="font-mono font-bold text-emerald-800 dark:text-emerald-300">{o.ticketCode}</span>
+                    <span className="mx-2 text-slate-400">·</span>
+                    <span className="text-slate-700 dark:text-slate-300">
+                      {o.barName} ({o.items.map((i) => `${i.qty}x ${i.name}`).join(', ')})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => validateTicketPickup(o.id)}
+                    className="min-h-[44px] rounded-lg bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-500"
+                  >
+                    {isFr ? 'Confirmer le ramassage' : 'Confirm pickup'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
         <StaffDashboardView
           staffMember={staffMember}
           activeEvent={activeEvent}
@@ -265,6 +326,7 @@ export function StaffWorkspace({
           onNavigate={onNavigate}
           onAcknowledgeNotification={markNotificationRead}
         />
+        </>
       )}
 
       {activeTab === 'tasks' && (

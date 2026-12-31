@@ -7,6 +7,9 @@ const hoursAgo = (h: number) => new Date(now - h * 60 * 60 * 1000).toISOString()
 export function createInitialAveronState(): AveronState {
   return {
     activeRole: 'owner',
+    activeOrganizationId: 'org-averon-events',
+    organizations: [{ id: 'org-averon-events', name: 'Averon Events Dakar' }],
+    activeMemberId: 'usr-owner',
     activeEventId: 'evt-afronation',
     lastSyncedAt: new Date(now).toISOString(),
     syncQueue: [],
@@ -556,7 +559,7 @@ export function createInitialAveronState(): AveronState {
         subtotal: 120000,
         discountAmount: 0,
         total: 120000,
-        paymentMethod: 'Card',
+        paymentMethod: 'Orange Money',
         paymentStatus: 'Completed',
         fulfillmentStatus: 'Picked Up',
         cashierId: 'usr-cashier-2',

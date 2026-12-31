@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npm run lint
+      - name: Guardrail scripts
+        run: |
+          npm run test:shell
+          npm run test:i18n
+      - name: Unit tests
+        run: npm run test:unit
+      - name: Audit (fail on high/critical in production deps)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Build
+        run: npm run build
+
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install PostgreSQL binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-17 || sudo apt-get install -y postgresql
+      - name: Schema + RPC assertions on scratch PostgreSQL
+        env:
+          PG_BIN_DIR: /usr/lib/postgresql/17/bin
+        run: |
+          if [ ! -x "$PG_BIN_DIR/psql" ]; then export PG_BIN_DIR=$(dirname "$(find /usr/lib/postgresql -name psql -type f | head -1)"); fi
+          node scripts/test-db.mjs

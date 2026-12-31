@@ -36,6 +36,7 @@ import {
 } from '@/types/averon';
 import { cn } from '@/lib/utils';
 import { COPY } from '@/lib/i18n';
+import { splitCartByBar } from '@/lib/checkout';
 
 const CATEGORIES: ('All' | ProductCategory)[] = [
   'All',
@@ -57,6 +58,8 @@ export function CashierWorkspace({
     state,
     createOrder,
     retryOrderPayment,
+    confirmOrderPayment,
+    cancelOrder,
     requestOrderRefund,
     validateTicketPickup,
     openCashSession,
@@ -74,7 +77,8 @@ export function CashierWorkspace({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash');
   const [discountAmount, setDiscountAmount] = useState<number>(0);
   const [discountReason, setDiscountReason] = useState('');
-  const [simulateOMIssue, setSimulateOMIssue] = useState(false);
+  const [omReference, setOmReference] = useState('');
+  const [omRefsByOrder, setOmRefsByOrder] = useState<Record<string, string>>({});
   const [receiptModalOrder, setReceiptModalOrder] = useState<OrderTransaction | null>(null);
 
   // Stock anomaly modal
@@ -92,11 +96,12 @@ export function CashierWorkspace({
   const [movType, setMovType] = useState<'in' | 'out'>('out');
   const [movAmount, setMovAmount] = useState('');
   const [movReason, setMovReason] = useState('');
-  const [movAuth, setMovAuth] = useState('Fatou Ndiaye');
+  const [movAuth, setMovAuth] = useState('');
   const [countedCashInput, setCountedCashInput] = useState('');
   const [closeNotes, setCloseNotes] = useState('');
 
   const cashier =
+    state.team.find((m) => m.id === state.activeMemberId && m.role === 'cashier') ||
     state.team.find((m) => m.role === 'cashier' && m.assignedEventId === state.activeEventId) ||
     state.team.find((m) => m.role === 'cashier') ||
     state.team[0];
@@ -126,10 +131,6 @@ export function CashierWorkspace({
   const omTotal = completedMyOrders
     .filter((o) => o.paymentMethod === 'Orange Money')
     .reduce((s, o) => s + o.total, 0);
-  const cardTotal = completedMyOrders
-    .filter((o) => o.paymentMethod === 'Card')
-    .reduce((s, o) => s + o.total, 0);
-
   const openSession = state.cashSessions.find(
     (s) => s.status === 'open' && s.cashierId === cashier.id
   );
@@ -170,27 +171,43 @@ export function CashierWorkspace({
 
   const handleCheckout = () => {
     if (cart.length === 0) return;
-    // Route order to the bar of the first item (or Main Stage Bar)
-    const firstProd = state.products.find((p) => p.id === cart[0].productId);
-    const barId = firstProd?.barId || state.bars[0]?.id || 'bar-main';
-    const order = createOrder({
-      items: cart,
-      barId,
-      paymentMethod,
-      discountAmount,
-      discountReason: discountAmount > 0 ? discountReason || 'Authorized POS Discount' : undefined,
-      simulateFailure: simulateOMIssue && paymentMethod === 'Orange Money',
+    if (paymentMethod === 'Orange Money' && !omReference.trim()) return;
+    // One order (prep ticket) per bar: split the cart by product bar and
+    // allocate the cart-level discount proportionally across groups.
+    const groups = splitCartByBar(cart, state.products);
+    let allocated = 0;
+    const created: OrderTransaction[] = [];
+    groups.forEach((group, idx) => {
+      const groupSubtotal = group.items.reduce((s, i) => s + i.unitPrice * i.qty, 0);
+      let share =
+        idx === groups.length - 1
+          ? discountAmount - allocated
+          : Math.round((discountAmount * groupSubtotal) / Math.max(1, cartSubtotal));
+      share = Math.min(Math.max(0, share), groupSubtotal);
+      allocated += share;
+      const order = createOrder({
+        items: group.items,
+        barId: group.barId,
+        paymentMethod,
+        discountAmount: share,
+        discountReason: share > 0 ? discountReason || 'Authorized POS Discount' : undefined,
+        omReference: paymentMethod === 'Orange Money' ? omReference.trim() : undefined,
+      });
+      created.push(order);
+      if (paymentMethod === 'Orange Money') {
+        confirmOrderPayment(order.clientOpId ?? order.id, 'Orange Money', omReference.trim());
+      }
     });
     setCart([]);
     setDiscountAmount(0);
     setDiscountReason('');
-    setSimulateOMIssue(false);
-    setReceiptModalOrder(order);
+    setOmReference('');
+    setReceiptModalOrder(created[0] ?? null);
   };
 
   // 1. CASHIER DASHBOARD
   if (activeTab === 'dashboard') {
-    const splitSum = Math.max(1, cashTotal + omTotal + cardTotal);
+    const splitSum = Math.max(1, cashTotal + omTotal);
     const cashPct = Math.round((cashTotal / splitSum) * 100);
     const omPct = Math.round((omTotal / splitSum) * 100);
 
@@ -292,7 +309,6 @@ export function CashierWorkspace({
               summaryMetrics={[
                 { label: tx.cashCollected, value: formatFCFA(cashTotal) },
                 { label: 'Orange Money', value: formatFCFA(omTotal) },
-                { label: tx.cardOther, value: formatFCFA(cardTotal) },
                 { label: tx.avgTicket, value: formatFCFA(completedMyOrders.length ? shiftCollected / completedMyOrders.length : 0) },
               ]}
               channels={[
@@ -373,13 +389,24 @@ export function CashierWorkspace({
                     >
                       {tx.payCash}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => retryOrderPayment(o.id, 'Orange Money')}
-                      className="min-h-[44px] rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                    >
-                      {tx.retryOM}
-                    </button>
+                    <span className="inline-flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        aria-label="Orange Money reference"
+                        placeholder="OM ref"
+                        value={omRefsByOrder[o.id] ?? ''}
+                        onChange={(e) => setOmRefsByOrder((prev) => ({ ...prev, [o.id]: e.target.value }))}
+                        className="min-h-[44px] w-28 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                      <button
+                        type="button"
+                        disabled={!(omRefsByOrder[o.id] ?? '').trim()}
+                        onClick={() => confirmOrderPayment(o.id, 'Orange Money', (omRefsByOrder[o.id] ?? '').trim())}
+                        className="min-h-[44px] rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-800 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      >
+                        {tx.retryOM}
+                      </button>
+                    </span>
                   </div>
                 </div>
               ))}
@@ -645,8 +672,8 @@ export function CashierWorkspace({
               <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 Payment Method
               </div>
-              <div className="mt-1.5 grid grid-cols-3 gap-2">
-                {(['Cash', 'Orange Money', 'Card'] as PaymentMethod[]).map((method) => (
+              <div className="mt-1.5 grid grid-cols-2 gap-2">
+                {(['Cash', 'Orange Money'] as PaymentMethod[]).map((method) => (
                   <button
                     key={method}
                     type="button"
@@ -665,15 +692,18 @@ export function CashierWorkspace({
             </div>
 
             {paymentMethod === 'Orange Money' && (
-              <label className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer">
+              <div>
+                <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  Orange Money reference (required to confirm)
+                </label>
                 <input
-                  type="checkbox"
-                  checked={simulateOMIssue}
-                  onChange={(e) => setSimulateOMIssue(e.target.checked)}
-                  className="rounded border-slate-300"
+                  type="text"
+                  placeholder="e.g. OM-2026-XXXXXXXX"
+                  value={omReference}
+                  onChange={(e) => setOmReference(e.target.value)}
+                  className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
-                <span>Simulate Orange Money timeout (test failure alert)</span>
-              </label>
+              </div>
             )}
 
             <div className="space-y-1 border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
@@ -695,7 +725,7 @@ export function CashierWorkspace({
 
             <button
               type="button"
-              disabled={cart.length === 0}
+              disabled={cart.length === 0 || (paymentMethod === 'Orange Money' && !omReference.trim())}
               onClick={handleCheckout}
               className="min-h-[46px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-40 dark:bg-emerald-600 dark:hover:bg-emerald-500"
             >
@@ -838,7 +868,6 @@ export function CashierWorkspace({
                 <option value="All">All Methods</option>
                 <option value="Cash">Cash</option>
                 <option value="Orange Money">Orange Money</option>
-                <option value="Card">Card</option>
               </select>
               <select
                 value={txStatusFilter}
@@ -924,6 +953,17 @@ export function CashierWorkspace({
                             Pending Approval
                           </span>
                         )}
+                        {o.fulfillmentStatus !== 'Picked Up' &&
+                          o.paymentStatus !== 'Cancelled' &&
+                          o.paymentStatus !== 'Refunded' && (
+                            <button
+                              type="button"
+                              onClick={() => cancelOrder(o.id, 'Cancelled at POS')}
+                              className="min-h-[32px] rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300"
+                            >
+                              Cancel
+                            </button>
+                          )}
                         {(o.paymentStatus === 'Failed' || o.paymentStatus === 'Pending') && (
                           <button
                             type="button"
@@ -1103,13 +1143,21 @@ export function CashierWorkspace({
                 required
                 className="min-h-[44px] sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
-              <input
-                type="text"
-                placeholder="Authorized by"
+              <select
+                aria-label="Authorized by (required for cash out)"
                 value={movAuth}
                 onChange={(e) => setMovAuth(e.target.value)}
                 className="min-h-[44px] sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              />
+              >
+                <option value="">Authorized by (required for cash out)…</option>
+                {state.team
+                  .filter((m) => m.role === 'owner' || m.role === 'manager')
+                  .map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} ({m.role})
+                    </option>
+                  ))}
+              </select>
               <button
                 type="submit"
                 className="min-h-[44px] sm:col-span-2 rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
@@ -1310,12 +1358,16 @@ export function CashierWorkspace({
 }
 
 function ReceiptModal({
-  order,
+  order: initialOrder,
   onClose,
 }: {
   order: OrderTransaction;
   onClose: () => void;
 }) {
+  const { state } = useAveron();
+  const order =
+    state.orders.find((o) => o.id === initialOrder.id || o.clientOpId === initialOrder.clientOpId) ??
+    initialOrder;
   return (
     <div
       role="dialog"
@@ -1332,7 +1384,7 @@ function ReceiptModal({
           <div>
             <AveronLogo variant="full" className="mb-2 px-2 py-1" />
             <div className="text-[11px] font-semibold tracking-wider text-emerald-600 dark:text-emerald-400">
-              Sent to Bar
+              {order.paymentStatus === 'Completed' ? 'Sent to Bar' : `Payment ${order.paymentStatus}`}
             </div>
             <h3
               id="ticket-modal-heading"

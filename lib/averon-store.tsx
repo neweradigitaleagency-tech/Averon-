@@ -12,25 +12,16 @@ import React, {
 } from 'react';
 import {
   AnnouncementType,
-  AppNotification,
-  AuditLogEntry,
   AveronState,
-  BarStation,
   CashRegisterSession,
-  ChatMessage,
   ConversationType,
   DeepLinkTarget,
   DutyStatus,
-  EventAnnouncement,
-  EventRecord,
   EventSpace,
   IncidentReport,
   IssueCategory,
-  IssueComment,
   IssueStatus,
   ManagerDelegatedPermissions,
-  OperationalIssue,
-  OrderItem,
   OrderTransaction,
   PaymentMethod,
   PaymentStatus,
@@ -42,25 +33,15 @@ import {
   StaffAssignmentCategory,
   StaffPreferences,
   StaffTask,
-  StockAdjustmentRequest,
   SyncOperation,
   TaskCategory,
-  TaskComment,
-  TaskPriority,
-  TaskReport,
   TaskStatus,
-  TeamConversation,
   TeamMember,
 } from '@/types/averon';
 import { createInitialAveronState } from '@/lib/seed-data';
 import { persistLocale, resolveInitialLocale, type Locale } from '@/lib/i18n';
-import {
-  clearPersistedState,
-  loadPersistedState,
-  savePersistedState,
-} from '@/lib/offline-sync';
-import { getDefaultProductImage } from '@/lib/product-images';
-import { canAccessConversation, canStaffModifyTask, hasPermission } from '@/lib/rbac';
+import { clearLocalData, loadCache, loadOutbox, saveCache, saveOutbox, type OutboxRecord } from '@/lib/offline-sync';
+import { canStaffModifyTask, hasPermission } from '@/lib/rbac';
 
 export interface ToastMessage {
   id: string;
@@ -69,45 +50,63 @@ export interface ToastMessage {
   tone: 'success' | 'info' | 'warning' | 'error';
 }
 
-interface CreateOrderInput {
-  items: OrderItem[];
+export interface CreateOrderInput {
+  items: OrderTransaction['items'];
   barId: string;
   paymentMethod: PaymentMethod;
   discountAmount: number;
   discountReason?: string;
+  omReference?: string;
+  /** @deprecated kept for UI compat; Orange Money now stays Pending until confirmed with a reference. */
   simulateFailure?: boolean;
   simulatePending?: boolean;
+}
+
+export interface BootstrapOrganizationInput {
+  organizationName: string;
+  ownerName: string;
+  ownerEmail: string;
+  ownerPhone?: string;
+  eventName?: string;
+  venue?: string;
+  dateLabel?: string;
+  targetRevenue?: number;
 }
 
 interface AveronContextValue {
   state: AveronState;
   hydrated: boolean;
+  backendReady: boolean;
+  backendEmpty: boolean;
   isOnline: boolean;
   effectiveOnline: boolean;
   isSyncing: boolean;
+  simulateOffline: boolean;
+  setSimulateOffline: (v: boolean) => void;
   toasts: ToastMessage[];
   dismissToast: (id: string) => void;
   pushToast: (toast: Omit<ToastMessage, 'id'>) => void;
   syncNow: () => void;
   resetDemoData: () => void;
+  bootstrapOrganization: (input: BootstrapOrganizationInput) => Promise<boolean>;
 
-  // Navigation / Context
   setActiveRole: (role: Role) => void;
+  setActiveMemberId: (memberId: string) => void;
+  setActiveOrganizationId: (organizationId: string) => void;
   setActiveEventId: (eventId: string) => void;
 
-  // Cashier & POS Actions
   createOrder: (input: CreateOrderInput) => OrderTransaction;
-  retryOrderPayment: (orderId: string, method: PaymentMethod) => void;
-  requestOrderRefund: (orderId: string) => void;
-  authorizeOrderRefund: (orderId: string, authorizerName: string) => void;
+  retryOrderPayment: (orderId: string, method: PaymentMethod, reference?: string) => void;
+  confirmOrderPayment: (orderId: string, method: PaymentMethod, reference?: string) => void;
+  requestOrderRefund: (orderId: string, reason?: string) => void;
+  authorizeOrderRefund: (orderId: string, authorizerName?: string) => void;
+  cancelOrder: (orderId: string, reason?: string) => void;
   validateTicketPickup: (orderId: string) => void;
 
-  // Cash Register Actions
   openCashSession: (initialFloat: number) => void;
   recordCashMovement: (type: 'in' | 'out', amount: number, reason: string, authorizedBy: string) => void;
   closeCashSession: (countedCash: number, notes: string) => void;
 
-  // Bartender Actions
   acceptOrder: (orderId: string) => void;
   startOrderPrep: (orderId: string) => void;
   markOrderReady: (orderId: string) => void;
@@ -115,25 +114,24 @@ interface AveronContextValue {
     productId: string,
     proposedQty: number,
     reason: string,
-    type: 'adjustment' | 'rupture' | 'anomaly'
+    type: 'adjustment' | 'rupture' | 'anomaly',
   ) => void;
 
-  // Manager & Owner Actions
   reviewStockAdjustment: (adjustmentId: string, decision: 'Approved' | 'Rejected') => void;
   createIncident: (title: string, severity: 'Low' | 'Medium' | 'High', barId: string | undefined, notes: string) => void;
   resolveIncident: (incidentId: string) => void;
   proposeEventClosure: (eventId: string) => void;
   confirmEventClosure: (eventId: string) => void;
+  activateEvent: (eventId: string) => void;
 
-  // Owner Admin Actions
   addTeamMember: (name: string, email: string, role: Role, barId?: string) => void;
   updateTeamMemberRole: (memberId: string, role: Role, barId?: string) => void;
   removeTeamMember: (memberId: string) => void;
   addBarStation: (name: string, zone: string, capacityPerHour: number) => void;
   upsertProduct: (product: Omit<Product, 'id'> & { id?: string }) => void;
   createEvent: (name: string, venue: string, dateLabel: string, targetRevenue: number) => void;
+  createOrganization: (name: string) => void;
 
-  // Staff Operational Actions (strictly RBAC-guarded)
   setDutyStatus: (status: DutyStatus) => void;
   updateStaffTaskStatus: (taskId: string, status: TaskStatus) => void;
   submitTaskReport: (taskId: string, type: 'problem' | 'assistance', message: string) => void;
@@ -142,12 +140,11 @@ interface AveronContextValue {
   updateStaffProfile: (updates: { name?: string; phone?: string; avatarUrl?: string | null }) => void;
   updateStaffPreferences: (prefs: Partial<StaffPreferences>) => void;
 
-  // Management-only Task & Announcement Actions (rejected if invoked as Staff)
   createStaffTask: (input: {
     title: string;
     description: string;
     category: TaskCategory;
-    priority: TaskPriority;
+    priority: StaffTask['priority'];
     assignedToIds: string[];
     startDate?: string;
     deadline: string;
@@ -157,34 +154,13 @@ interface AveronContextValue {
     attachmentUrl?: string;
     requiresApproval?: boolean;
   }) => boolean;
-  updateStaffTask: (
-    taskId: string,
-    updates: Partial<
-      Pick<
-        StaffTask,
-        | 'title'
-        | 'description'
-        | 'category'
-        | 'priority'
-        | 'assignedToIds'
-        | 'startDate'
-        | 'deadline'
-        | 'instructions'
-        | 'location'
-        | 'spaceId'
-        | 'attachmentUrl'
-        | 'requiresApproval'
-        | 'status'
-      >
-    >
-  ) => boolean;
+  updateStaffTask: (taskId: string, updates: Partial<StaffTask>) => boolean;
   addTaskComment: (taskId: string, body: string) => void;
   deleteStaffTask: (taskId: string) => boolean;
   reviewStaffTaskApproval: (taskId: string, decision: 'Approved' | 'Changes Requested') => boolean;
   publishAnnouncement: (title: string, body: string, type: AnnouncementType, targetRoles?: Role[]) => boolean;
   updateStaffAssignments: (memberId: string, categories: StaffAssignmentCategory[]) => boolean;
 
-  // Venue Spaces & Interactive Layout Actions
   upsertEventSpace: (space: Omit<EventSpace, 'id' | 'eventId' | 'updatedAt'> & { id?: string }) => boolean;
   deleteEventSpace: (spaceId: string) => boolean;
   setEventFloorPlan: (imageUrl: string | undefined) => boolean;
@@ -194,12 +170,11 @@ interface AveronContextValue {
   assignStaffToSpace: (spaceId: string, staffIds: string[], responsibleManagerId?: string) => boolean;
   updateManagerDelegation: (updates: Partial<ManagerDelegatedPermissions>) => boolean;
 
-  // Operational Issues Actions
   createOperationalIssue: (input: {
     title: string;
     description: string;
     category: IssueCategory;
-    priority: TaskPriority;
+    priority: StaffTask['priority'];
     spaceId?: string;
     location?: string;
     linkedTaskId?: string;
@@ -208,17 +183,14 @@ interface AveronContextValue {
   updateIssueStatus: (issueId: string, status: IssueStatus) => boolean;
   addIssueComment: (issueId: string, body: string) => void;
 
-  // Team Communication Actions
   createConversation: (type: ConversationType, title: string, participantIds: string[]) => string | null;
   sendMessage: (conversationId: string, body: string, attachmentUrl?: string, attachmentName?: string) => void;
   markConversationRead: (conversationId: string) => void;
 
-  // Unified Profile & Role-Specific Settings Actions
   updateMemberProfile: (updates: { name?: string; phone?: string; avatarUrl?: string | null }) => void;
   updateRolePreferences: (role: Role, prefs: Partial<RolePreferences>) => void;
   locale: Locale;
 
-  // Global Deep-Linking & Notifications
   pendingDeepLink: DeepLinkTarget | null;
   clearDeepLink: () => void;
   triggerDeepLink: (target: Omit<DeepLinkTarget, 'nonce'>) => void;
@@ -227,8 +199,10 @@ interface AveronContextValue {
 }
 
 const AveronContext = createContext<AveronContextValue | null>(null);
-
-const CHANNEL_NAME = 'averon_realtime_sync_v1';
+const CHANNEL_NAME = 'averon_realtime_sync_v2';
+const ACTOR_KEY = 'averon_actor_v1';
+const ORG_KEY = 'averon_org_v1';
+const EVENT_KEY = 'averon_event_v1';
 
 const subscribeOnline = (callback: () => void) => {
   if (typeof window === 'undefined') return () => {};
@@ -242,679 +216,652 @@ const subscribeOnline = (callback: () => void) => {
 const getOnlineSnapshot = () => (typeof navigator !== 'undefined' ? navigator.onLine : true);
 const getServerOnlineSnapshot = () => true;
 
+function newId(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
+  return `id-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+const toSyncQueue = (ops: OutboxRecord[]): SyncOperation[] =>
+  ops.map((o) => ({ id: o.id, action: o.type, entity: 'operation', summary: o.summary, createdAt: o.createdAt, status: 'queued' as const }));
+
 export function AveronProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AveronState>(() => createInitialAveronState());
+  const stateRef = useRef<AveronState>(state);
   const [hydrated, setHydrated] = useState(false);
-  const browserOnline = useSyncExternalStore(
-    subscribeOnline,
-    getOnlineSnapshot,
-    getServerOnlineSnapshot
-  );
-  const [networkReachable, setNetworkReachable] = useState<boolean>(true);
+  const [backendReady, setBackendReady] = useState(false);
+  const [backendEmpty, setBackendEmpty] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [simulateOffline, setSimulateOfflineState] = useState(false);
+  const simulateOfflineRef = useRef(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [pendingDeepLink, setPendingDeepLink] = useState<DeepLinkTarget | null>(null);
+  const [locale, setLocale] = useState<Locale>(() => resolveInitialLocale());
 
+  const browserOnline = useSyncExternalStore(subscribeOnline, getOnlineSnapshot, getServerOnlineSnapshot);
   const channelRef = useRef<BroadcastChannel | null>(null);
-  const effectiveOnline = browserOnline && networkReachable;
+  const outboxRef = useRef<OutboxRecord[]>([]);
+  const flushRef = useRef<Promise<Map<string, { ok: boolean; error?: string; result?: unknown }>> | null>(null);
+  const tempConvRef = useRef(new Map<string, { title: string; eventId: string }>());
+  const effectiveOnline = browserOnline && !simulateOffline;
 
-  const checkConnectivity = useCallback(async (): Promise<boolean> => {
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      setNetworkReachable(false);
-      return false;
-    }
-    if (typeof fetch === 'undefined') return true;
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 4000);
-    try {
-      const res = await fetch('/api/health', {
-        method: 'GET',
-        cache: 'no-store',
-        signal: controller.signal,
-      });
-      const ok = res.ok;
-      setNetworkReachable(ok);
-      return ok;
-    } catch {
-      setNetworkReachable(false);
-      return false;
-    } finally {
-      clearTimeout(timeoutId);
-    }
+  const setStateBoth = useCallback((next: AveronState) => {
+    stateRef.current = next;
+    setState(next);
   }, []);
 
-  const dismissToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
+  const broadcast = useCallback((s: AveronState) => {
+    try {
+      channelRef.current?.postMessage({ state: s });
+    } catch {
+      // ignore
+    }
   }, []);
 
   const pushToast = useCallback((toast: Omit<ToastMessage, 'id'>) => {
-    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setToasts((prev) => [{ ...toast, id }, ...prev].slice(0, 4));
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4500);
+    const id = newId();
+    setToasts((prev) => [...prev.slice(-5), { ...toast, id }]);
   }, []);
+  const dismissToast = useCallback((id: string) => setToasts((p) => p.filter((t) => t.id !== id)), []);
+  const toastError = useCallback((description: string) => pushToast({ title: 'Error', description, tone: 'error' }), [pushToast]);
 
-  // Load persisted IndexedDB/localStorage state on mount
   useEffect(() => {
-    let mounted = true;
+    persistLocale(locale);
+    if (typeof document !== 'undefined') document.documentElement.lang = locale;
+  }, [locale]);
 
-    loadPersistedState().then((saved) => {
-      if (!mounted) return;
-      if (saved && saved.orders && saved.products) {
-        const defaults = createInitialAveronState();
-        const hydratedProducts = saved.products.map((p) => ({
-          ...p,
-          imageUrl: p.imageUrl || getDefaultProductImage(p.id, p.category),
-        }));
-        const hydratedEvents = saved.events.map((evt) => {
-          const def = defaults.events.find((d) => d.id === evt.id);
-          return def ? { ...def, ...evt, schedule: evt.schedule || def.schedule, zones: evt.zones || def.zones, contacts: evt.contacts || def.contacts, guidelines: evt.guidelines || def.guidelines, description: evt.description || def.description, locationAddress: evt.locationAddress || def.locationAddress } : evt;
-        });
-        const hydratedTeam = saved.team.map((m) => {
-          const def = defaults.team.find((d) => d.id === m.id);
-          return {
-            ...m,
-            phone: m.phone ?? def?.phone,
-            dutyStatus: m.dutyStatus ?? def?.dutyStatus ?? (m.role === 'staff' ? 'On Duty' : undefined),
-            staffCategories: m.staffCategories ?? def?.staffCategories ?? (m.role === 'staff' ? ['Floor Staff'] : undefined),
-          };
-        });
-        setState({
-          ...saved,
-          events: hydratedEvents,
-          team: hydratedTeam,
-          products: hydratedProducts,
-          staffTasks: Array.isArray(saved.staffTasks)
-            ? saved.staffTasks.map((t) => ({ ...t, comments: Array.isArray(t.comments) ? t.comments : [] }))
-            : defaults.staffTasks,
-          eventSpaces: Array.isArray(saved.eventSpaces) ? saved.eventSpaces : defaults.eventSpaces,
-          spaceConnections: Array.isArray(saved.spaceConnections) ? saved.spaceConnections : defaults.spaceConnections,
-          operationalIssues: Array.isArray(saved.operationalIssues) ? saved.operationalIssues : defaults.operationalIssues,
-          conversations: Array.isArray(saved.conversations) ? saved.conversations : defaults.conversations,
-          messages: Array.isArray(saved.messages) ? saved.messages : defaults.messages,
-          announcements: Array.isArray(saved.announcements) ? saved.announcements : defaults.announcements,
-          auditLogs: Array.isArray(saved.auditLogs) ? saved.auditLogs : defaults.auditLogs,
-          staffPreferences: (() => {
-            const base = saved.staffPreferences || defaults.staffPreferences;
-            const initialLocale = resolveInitialLocale(
-              saved.rolePreferences?.owner?.language ?? saved.staffPreferences?.language
-            );
-            persistLocale(initialLocale);
-            return { ...base, language: initialLocale };
-          })(),
-          rolePreferences: (() => {
-            const base = saved.rolePreferences
-              ? {
-                  owner: { ...defaults.rolePreferences.owner, ...saved.rolePreferences.owner },
-                  manager: { ...defaults.rolePreferences.manager, ...saved.rolePreferences.manager },
-                  cashier: { ...defaults.rolePreferences.cashier, ...saved.rolePreferences.cashier },
-                  bartender: { ...defaults.rolePreferences.bartender, ...saved.rolePreferences.bartender },
-                  staff: { ...defaults.rolePreferences.staff, ...saved.rolePreferences.staff },
-                }
-              : defaults.rolePreferences;
-            const initialLocale = resolveInitialLocale(
-              saved.rolePreferences?.owner?.language ?? saved.staffPreferences?.language
-            );
-            return {
-              owner: { ...base.owner, language: initialLocale },
-              manager: { ...base.manager, language: initialLocale },
-              cashier: { ...base.cashier, language: initialLocale },
-              bartender: { ...base.bartender, language: initialLocale },
-              staff: { ...base.staff, language: initialLocale },
-            };
-          })(),
-          managerDelegation: saved.managerDelegation
-            ? { ...defaults.managerDelegation, ...saved.managerDelegation }
-            : defaults.managerDelegation,
-          nextTicketNumber:
-            typeof saved.nextTicketNumber === 'number' && saved.nextTicketNumber >= 1
-              ? saved.nextTicketNumber
-              : 1,
-        });
-      }
-      setHydrated(true);
-    });
-
-    if ('BroadcastChannel' in window) {
-      const channel = new BroadcastChannel(CHANNEL_NAME);
-      channelRef.current = channel;
-      channel.onmessage = (event) => {
-        if (event.data && event.data.type === 'STATE_SYNC' && event.data.payload) {
-          setState(event.data.payload as AveronState);
-        }
-      };
+  const getActorMember = useCallback((st: AveronState = stateRef.current): TeamMember | undefined => {
+    if (st.activeMemberId) {
+      const m = st.team.find((t) => t.id === st.activeMemberId);
+      if (m) return m;
     }
-
-    return () => {
-      mounted = false;
-      channelRef.current?.close();
-    };
+    return st.team.find((t) => t.role === st.activeRole) ?? st.team[0];
   }, []);
 
-  // Automatically monitor real network reachability (handles Wi-Fi off & connected-without-internet)
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
+  const currentActorId = useCallback((): string | null => {
+    if (typeof window !== 'undefined') {
+      const stored = window.localStorage.getItem(ACTOR_KEY);
+      if (stored && stateRef.current.team.some((t) => t.id === stored)) return stored;
+    }
+    return getActorMember()?.id ?? null;
+  }, [getActorMember]);
 
-    const verify = () => {
-      void checkConnectivity();
-    };
-
-    const handleOffline = () => {
-      setNetworkReachable(false);
-    };
-
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        verify();
-      }
-    };
-
-    verify();
-    window.addEventListener('online', verify);
-    window.addEventListener('offline', handleOffline);
-    window.addEventListener('focus', verify);
-    document.addEventListener('visibilitychange', handleVisibility);
-
-    const intervalId = window.setInterval(verify, 20000);
-
-    return () => {
-      window.removeEventListener('online', verify);
-      window.removeEventListener('offline', handleOffline);
-      window.removeEventListener('focus', verify);
-      document.removeEventListener('visibilitychange', handleVisibility);
-      window.clearInterval(intervalId);
-    };
-  }, [checkConnectivity]);
-
-  // Central state updater with offline sync queue + IndexedDB persistence + BroadcastChannel
-  const commitState = useCallback(
-    (
-      updater: (prev: AveronState) => AveronState,
-      syncMeta?: { action: string; entity: string; summary: string }
-    ) => {
-      setState((prev) => {
-        let next = updater(prev);
-        const nowIso = new Date().toISOString();
-
-        if (syncMeta) {
-          if (!effectiveOnline) {
-            const op: SyncOperation = {
-              id: `sync-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              action: syncMeta.action,
-              entity: syncMeta.entity,
-              summary: syncMeta.summary,
-              createdAt: nowIso,
-              status: 'queued',
-            };
-            next = {
-              ...next,
-              syncQueue: [op, ...next.syncQueue],
-            };
-          } else {
-            next = {
-              ...next,
-              lastSyncedAt: nowIso,
-            };
-          }
-        }
-
-        savePersistedState(next);
-        if (effectiveOnline && channelRef.current) {
-          try {
-            channelRef.current.postMessage({ type: 'STATE_SYNC', payload: next });
-          } catch {
-            // Ignore broadcast error
-          }
-        }
-        return next;
-      });
+  const applyLocal = useCallback(
+    (updater: (prev: AveronState) => AveronState) => {
+      const next = { ...updater(stateRef.current), syncQueue: toSyncQueue(outboxRef.current) };
+      setStateBoth(next);
+      broadcast(next);
+      return next;
     },
-    [effectiveOnline]
+    [broadcast, setStateBoth],
   );
 
-  // Sync locally saved operations when returning online (verifies real connection first)
-  const syncNow = useCallback(() => {
-    void (async () => {
-      setIsSyncing(true);
-      const reachable = await checkConnectivity();
-      if (!reachable) {
-        setIsSyncing(false);
-        pushToast({
-          title: 'Still Offline',
-          description: 'No internet connection detected. Operations remain saved locally.',
-          tone: 'warning',
-        });
-        return;
+  const fetchSnapshot = useCallback(
+    async (overrides?: { actorId?: string | null; organizationId?: string | null; eventId?: string | null }): Promise<boolean> => {
+      try {
+        const params = new URLSearchParams();
+        const actorId = overrides?.actorId ?? (typeof window !== 'undefined' ? window.localStorage.getItem(ACTOR_KEY) : null) ?? stateRef.current.activeMemberId ?? currentActorId();
+        const orgId = overrides?.organizationId ?? (typeof window !== 'undefined' ? window.localStorage.getItem(ORG_KEY) : null) ?? stateRef.current.activeOrganizationId;
+        const eventId = overrides?.eventId ?? (typeof window !== 'undefined' ? window.localStorage.getItem(EVENT_KEY) : null) ?? stateRef.current.activeEventId;
+        if (actorId) params.set('actorId', actorId);
+        if (orgId) params.set('organizationId', orgId);
+        if (eventId) params.set('eventId', eventId);
+        const res = await fetch(`/api/state?${params.toString()}`, { cache: 'no-store' });
+        if (!res.ok) {
+          setBackendReady(false);
+          return false;
+        }
+        const payload = (await res.json()) as { ready?: boolean; empty?: boolean; state?: AveronState };
+        if (!payload.ready || !payload.state) {
+          setBackendReady(false);
+          return false;
+        }
+        setBackendReady(true);
+        setBackendEmpty(Boolean(payload.empty));
+        const serverState = payload.state;
+        const local = stateRef.current;
+        const merged: AveronState = {
+          ...serverState,
+          activeEventId: serverState.events.some((e) => e.id === local.activeEventId)
+            ? local.activeEventId
+            : serverState.activeEventId,
+          syncQueue: toSyncQueue(outboxRef.current),
+          lastSyncedAt: outboxRef.current.length ? local.lastSyncedAt : serverState.lastSyncedAt,
+        };
+        setStateBoth(merged);
+        broadcast(merged);
+        if (typeof window !== 'undefined') {
+          if (merged.activeMemberId) window.localStorage.setItem(ACTOR_KEY, merged.activeMemberId);
+          if (merged.activeOrganizationId) window.localStorage.setItem(ORG_KEY, merged.activeOrganizationId);
+          if (merged.activeEventId) window.localStorage.setItem(EVENT_KEY, merged.activeEventId);
+        }
+        return true;
+      } catch {
+        setBackendReady(false);
+        return false;
       }
+    },
+    [broadcast, currentActorId, setStateBoth],
+  );
 
-      setTimeout(() => {
-        setState((prev) => {
-          const syncedCount = prev.syncQueue.filter((q) => q.status === 'queued').length;
-          const nowIso = new Date().toISOString();
-          const next: AveronState = {
-            ...prev,
-            lastSyncedAt: nowIso,
-            syncQueue: prev.syncQueue.map((q) => ({ ...q, status: 'synced' })),
-          };
-          savePersistedState(next);
-          if (channelRef.current) {
-            try {
-              channelRef.current.postMessage({ type: 'STATE_SYNC', payload: next });
-            } catch {
-              // Ignore
-            }
-          }
-          if (syncedCount > 0) {
-            pushToast({
-              title: 'Sync Complete',
-              description: `${syncedCount} offline operation${syncedCount > 1 ? 's' : ''} synchronized.`,
-              tone: 'success',
-            });
-          } else {
-            pushToast({
-              title: 'Workspace Up to Date',
-              description: 'All operations are synchronized.',
-              tone: 'info',
-            });
-          }
-          return next;
+  const flushOutbox = useCallback(async (): Promise<Map<string, { ok: boolean; error?: string; result?: unknown }>> => {
+    if (flushRef.current) return flushRef.current;
+    const run = async () => {
+      const results = new Map<string, { ok: boolean; error?: string; result?: unknown }>();
+      if (simulateOfflineRef.current || outboxRef.current.length === 0) return results;
+      setIsSyncing(true);
+      try {
+        const batch = outboxRef.current.slice(0, 50);
+        const res = await fetch('/api/ops', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ops: batch.map(({ id, type, actorId, payload }) => ({ id, type, actorId, payload })) }),
         });
+        if (!res.ok) {
+          if (res.status === 503) setBackendReady(false);
+          return results; // keep queued (offline / backend not migrated yet)
+        }
+        const data = (await res.json()) as { results?: { id: string; ok: boolean; error?: string; result?: unknown }[] };
+        const done = new Set<string>();
+        for (const r of data.results ?? []) {
+          results.set(r.id, r);
+          done.add(r.id);
+          if (!r.ok) toastError(r.error ?? 'Operation rejected by server');
+        }
+        outboxRef.current = outboxRef.current.filter((o) => !done.has(o.id));
+        await saveOutbox(outboxRef.current);
+        setStateBoth({
+          ...stateRef.current,
+          syncQueue: toSyncQueue(outboxRef.current),
+          lastSyncedAt: new Date().toISOString(),
+        });
+        if (results.size > 0) await fetchSnapshot();
+        return results;
+      } catch {
+        return results; // network error: ops stay queued for retry
+      } finally {
         setIsSyncing(false);
-      }, 450);
-    })();
-  }, [checkConnectivity, pushToast]);
+        flushRef.current = null;
+      }
+    };
+    flushRef.current = run();
+    return flushRef.current;
+  }, [fetchSnapshot, setStateBoth, toastError]);
 
-  // Auto-sync when connectivity comes back online with queued items
+  const enqueueOp = useCallback(
+    (type: string, payload: Record<string, unknown>, summary: string, actorId?: string | null): string => {
+      const id = newId();
+      const rec: OutboxRecord = {
+        id,
+        type,
+        actorId: actorId === undefined ? currentActorId() : actorId,
+        payload,
+        summary,
+        createdAt: new Date().toISOString(),
+      };
+      outboxRef.current = [...outboxRef.current, rec];
+      void saveOutbox(outboxRef.current);
+      setStateBoth({ ...stateRef.current, syncQueue: toSyncQueue(outboxRef.current) });
+      void flushOutbox();
+      return id;
+    },
+    [currentActorId, flushOutbox, setStateBoth],
+  );
+
+  const dispatch = useCallback(
+    (
+      type: string,
+      payload: Record<string, unknown>,
+      summary: string,
+      optimistic?: (prev: AveronState) => AveronState,
+      actorId?: string | null,
+      forcedId?: string,
+    ): string => {
+      const opId = forcedId ?? newId();
+      const rec: OutboxRecord = {
+        id: opId,
+        type,
+        actorId: actorId === undefined ? currentActorId() : actorId,
+        payload,
+        summary,
+        createdAt: new Date().toISOString(),
+      };
+      outboxRef.current = [...outboxRef.current, rec];
+      void saveOutbox(outboxRef.current);
+      const base = optimistic ? optimistic(stateRef.current) : stateRef.current;
+      const next = { ...base, syncQueue: toSyncQueue(outboxRef.current) };
+      setStateBoth(next);
+      broadcast(next);
+      void flushOutbox();
+      return opId;
+    },
+    [broadcast, currentActorId, flushOutbox, setStateBoth],
+  );
+
+  const resolveOrderId = useCallback(
+    async (ref: string): Promise<string> => {
+      const find = () =>
+        stateRef.current.orders.find((o) => o.id === ref || o.clientOpId === ref) ??
+        stateRef.current.orders.find((o) => o.id === `tmp-${ref}`);
+      let found = find();
+      if (found && !found.id.startsWith('tmp-')) return found.id;
+      await flushOutbox();
+      await fetchSnapshot();
+      found = find();
+      return found?.id ?? ref;
+    },
+    [fetchSnapshot, flushOutbox],
+  );
+
+  const resolveSessionId = useCallback(
+    async (ref: string): Promise<string> => {
+      if (!ref.startsWith('tmp-')) return ref;
+      await flushOutbox();
+      await fetchSnapshot();
+      const actor = getActorMember();
+      const open = stateRef.current.cashSessions.find((s2) => s2.status === 'open' && (!actor || s2.cashierId === actor.id));
+      return open?.id ?? ref;
+    },
+    [fetchSnapshot, flushOutbox, getActorMember],
+  );
+
+  const resolveConversationId = useCallback(
+    async (ref: string): Promise<string> => {
+      if (!ref.startsWith('tmp-')) return ref;
+      await flushOutbox();
+      await fetchSnapshot();
+      const meta = tempConvRef.current.get(ref);
+      if (!meta) return ref;
+      const found = [...stateRef.current.conversations]
+        .filter((c) => c.title === meta.title && c.eventId === meta.eventId)
+        .sort((a2, b2) => b2.createdAt.localeCompare(a2.createdAt))[0];
+      return found?.id ?? ref;
+    },
+    [fetchSnapshot, flushOutbox],
+  );
+
+  // ----- hydration + polling -----
   useEffect(() => {
-    if (!effectiveOnline || !hydrated) return;
-    const hasQueued = state.syncQueue.some((q) => q.status === 'queued');
-    if (!hasQueued || isSyncing) return;
+    let alive = true;
+    (async () => {
+      const cached = await loadCache();
+      const outbox = await loadOutbox();
+      if (!alive) return;
+      outboxRef.current = outbox;
+      if (cached) {
+        const withQueue = { ...cached, syncQueue: toSyncQueue(outbox) };
+        setStateBoth(withQueue);
+        const lang = withQueue.rolePreferences[withQueue.activeRole]?.language;
+        if (lang === 'en' || lang === 'fr') setLocale(lang);
+      }
+      await fetchSnapshot();
+      if (alive) setHydrated(true);
+      void flushOutbox();
+    })();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-    const timer = setTimeout(() => {
-      syncNow();
-    }, 200);
-    return () => clearTimeout(timer);
-  }, [effectiveOnline, hydrated, state.syncQueue, isSyncing, syncNow]);
+  useEffect(() => {
+    const onOnline = () => {
+      void flushOutbox().then(() => fetchSnapshot());
+    };
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void flushOutbox();
+    };
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && !simulateOfflineRef.current) {
+        void flushOutbox().then(() => fetchSnapshot());
+      }
+    }, 20000);
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVis);
+      window.clearInterval(timer);
+    };
+  }, [fetchSnapshot, flushOutbox]);
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const ch = new BroadcastChannel(CHANNEL_NAME);
+    channelRef.current = ch;
+    ch.onmessage = (e: MessageEvent<{ state?: AveronState }>) => {
+      const incoming = e.data?.state;
+      if (incoming) setStateBoth({ ...incoming, syncQueue: toSyncQueue(outboxRef.current) });
+    };
+    return () => {
+      ch.close();
+      channelRef.current = null;
+    };
+  }, [setStateBoth]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const t = window.setTimeout(() => {
+      void saveCache(stateRef.current);
+    }, 250);
+    return () => window.clearTimeout(t);
+  }, [state, hydrated]);
+
+  const setSimulateOffline = useCallback(
+    (v: boolean) => {
+      simulateOfflineRef.current = v;
+      setSimulateOfflineState(v);
+      if (!v) void flushOutbox().then(() => fetchSnapshot());
+    },
+    [fetchSnapshot, flushOutbox],
+  );
+
+  const syncNow = useCallback(() => {
+    void flushOutbox().then(() => fetchSnapshot());
+  }, [fetchSnapshot, flushOutbox]);
 
   const resetDemoData = useCallback(() => {
+    if (backendReady) {
+      toastError('Demo reset is disabled when connected to the server.');
+      return;
+    }
+    outboxRef.current = [];
+    void clearLocalData().then(() => saveOutbox([]));
     const fresh = createInitialAveronState();
-    setState(fresh);
-    clearPersistedState().then(() => savePersistedState(fresh));
-    pushToast({
-      title: 'Demo Workspace Reset',
-      description: 'Restored default event metrics, orders, and cash sessions.',
-      tone: 'info',
-    });
-  }, [pushToast]);
+    setStateBoth(fresh);
+    broadcast(fresh);
+    pushToast({ title: 'Demo reset', description: 'Local demo data restored.', tone: 'info' });
+  }, [backendReady, broadcast, pushToast, setStateBoth, toastError]);
+
+  const bootstrapOrganization = useCallback(
+    async (input: BootstrapOrganizationInput): Promise<boolean> => {
+      const opId = enqueueOp('bootstrapOrganization', { ...input } as unknown as Record<string, unknown>, 'Create organization', null);
+      const results = await flushOutbox();
+      const result = results.get(opId)?.result as { organizationId?: string; memberId?: string } | undefined;
+      if (result?.memberId) {
+        if (typeof window !== 'undefined') {
+          window.localStorage.setItem(ACTOR_KEY, result.memberId);
+          if (result.organizationId) window.localStorage.setItem(ORG_KEY, result.organizationId);
+        }
+        await fetchSnapshot({ actorId: result.memberId, organizationId: result.organizationId ?? null });
+        return true;
+      }
+      await fetchSnapshot();
+      return false;
+    },
+    [enqueueOp, fetchSnapshot, flushOutbox],
+  );
+
+  // ----- navigation / actor -----
+  const setActiveMemberId = useCallback(
+    (memberId: string) => {
+      if (typeof window !== 'undefined') window.localStorage.setItem(ACTOR_KEY, memberId);
+      applyLocal((prev) => {
+        const m = prev.team.find((t) => t.id === memberId);
+        return { ...prev, activeMemberId: memberId, activeRole: m?.role ?? prev.activeRole };
+      });
+      void fetchSnapshot({ actorId: memberId });
+    },
+    [applyLocal, fetchSnapshot],
+  );
 
   const setActiveRole = useCallback(
     (role: Role) => {
-      commitState((prev) => ({ ...prev, activeRole: role }));
+      const m = stateRef.current.team.find((t) => t.role === role);
+      if (m) {
+        setActiveMemberId(m.id);
+      } else {
+        applyLocal((prev) => ({ ...prev, activeRole: role }));
+      }
     },
-    [commitState]
+    [applyLocal, setActiveMemberId],
+  );
+
+  const setActiveOrganizationId = useCallback(
+    (organizationId: string) => {
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(ORG_KEY, organizationId);
+        window.localStorage.removeItem(ACTOR_KEY);
+        window.localStorage.removeItem(EVENT_KEY);
+      }
+      applyLocal((prev) => ({ ...prev, activeOrganizationId: organizationId }));
+      void fetchSnapshot({ organizationId, actorId: '' });
+    },
+    [applyLocal, fetchSnapshot],
   );
 
   const setActiveEventId = useCallback(
     (eventId: string) => {
-      commitState((prev) => ({ ...prev, activeEventId: eventId }));
+      if (typeof window !== 'undefined') window.localStorage.setItem(EVENT_KEY, eventId);
+      applyLocal((prev) => ({ ...prev, activeEventId: eventId }));
+      void fetchSnapshot({ eventId });
     },
-    [commitState]
+    [applyLocal, fetchSnapshot],
   );
 
+  const actorMember = () => getActorMember();
+
+  const findOrderLocal = (ref: string) =>
+    stateRef.current.orders.find((o) => o.id === ref || o.clientOpId === ref || o.id === `tmp-${ref}`);
+
+  // ----- cashier / POS -----
   const createOrder = useCallback(
     (input: CreateOrderInput): OrderTransaction => {
-      const subtotal = input.items.reduce((acc, i) => acc + i.unitPrice * i.qty, 0);
-      const total = Math.max(0, subtotal - input.discountAmount);
-      const refNum = 9489 + state.orders.length;
-      const ticketNum = state.nextTicketNumber || 1;
-      const bar = state.bars.find((b) => b.id === input.barId) || state.bars[0];
-      const cashier =
-        state.team.find((m) => m.role === 'cashier' && m.assignedEventId === state.activeEventId) ||
-        state.team.find((m) => m.role === 'cashier') ||
-        state.team[0];
+      const st = stateRef.current;
+      const actor = getActorMember(st);
+      const productById = new Map(st.products.map((p) => [p.id, p]));
+      const barId = input.barId || (input.items[0] ? productById.get(input.items[0].productId)?.barId : undefined) || '';
+      const barName = st.bars.find((b2) => b2.id === barId)?.name ?? '';
+      const items = input.items.map((it) => ({
+        ...it,
+        unitPrice: productById.get(it.productId)?.price ?? it.unitPrice,
+      }));
+      const subtotal = items.reduce((sum, it) => sum + it.unitPrice * it.qty, 0);
+      const discountAmount = Math.min(Math.max(0, input.discountAmount || 0), subtotal);
+      const total = subtotal - discountAmount;
+      const isCash = input.paymentMethod === 'Cash';
+      const paymentStatus: PaymentStatus = isCash ? 'Completed' : 'Pending';
+      const session = isCash
+        ? st.cashSessions.find((s2) => s2.status === 'open' && s2.eventId === st.activeEventId && (!actor || s2.cashierId === actor.id))
+        : undefined;
+      let optimisticOrder: OrderTransaction | null = null;
+      const opId = newId();
 
-      const paymentStatus: PaymentStatus = input.simulateFailure
-        ? 'Failed'
-        : input.simulatePending
-          ? 'Pending'
-          : 'Completed';
-
-      const activeCashSession = state.cashSessions.find(
-        (s) => s.status === 'open' && s.cashierId === cashier.id
-      );
-
-      const newOrder: OrderTransaction = {
-        id: `ord-${Date.now()}`,
-        reference: `TX-${refNum}`,
-        ticketCode: `Ticket ${ticketNum}`,
-        eventId: state.activeEventId,
-        barId: bar.id,
-        barName: bar.name,
-        items: input.items,
-        subtotal,
-        discountAmount: input.discountAmount,
-        discountReason: input.discountReason,
-        total,
-        paymentMethod: input.paymentMethod,
-        paymentStatus,
-        fulfillmentStatus: 'Pending',
-        cashierId: cashier.id,
-        cashierName: cashier.name,
-        createdAt: new Date().toISOString(),
-        sessionId: activeCashSession?.id,
-        offlineCreated: !effectiveOnline,
-      };
-
-      commitState(
-        (prev) => {
-          // Deduct stock if payment succeeded
-          const updatedProducts =
-            paymentStatus === 'Completed'
-              ? prev.products.map((p) => {
-                  const ordered = input.items.find((i) => i.productId === p.id);
-                  if (!ordered) return p;
-                  const nextStock = Math.max(0, p.stock - ordered.qty);
-                  return {
-                    ...p,
-                    stock: nextStock,
-                    isOutOfStock: nextStock === 0 ? true : p.isOutOfStock,
-                  };
-                })
-              : prev.products;
-
-          // Update open cash register if paid in Cash
-          const updatedSessions =
-            paymentStatus === 'Completed' && input.paymentMethod === 'Cash' && activeCashSession
-              ? prev.cashSessions.map((s) => {
-                  if (s.id !== activeCashSession.id) return s;
-                  const nextCashSales = s.cashSales + total;
-                  const nextTheoretical = s.initialFloat + nextCashSales + s.inflows - s.outflows;
-                  return {
-                    ...s,
-                    cashSales: nextCashSales,
-                    theoreticalBalance: nextTheoretical,
-                  };
-                })
-              : prev.cashSessions;
-
-          // Update cashier metrics
-          const updatedTeam = prev.team.map((m) =>
-            m.id === cashier.id
-              ? { ...m, ordersHandled: m.ordersHandled + 1, lastActiveAt: new Date().toISOString() }
-              : m
-          );
-
-          // Update latest hourly point
-          const updatedSeries = prev.hourlySeries.map((pt, idx) =>
-            idx === prev.hourlySeries.length - 1
-              ? {
-                  ...pt,
-                  sales: paymentStatus === 'Completed' ? pt.sales + total : pt.sales,
-                  orders: pt.orders + 1,
-                  returnsOrFailed: paymentStatus === 'Failed' ? pt.returnsOrFailed + 1 : pt.returnsOrFailed,
-                }
-              : pt
-          );
-
-          const itemSummary = input.items.map((i) => `${i.qty}x ${i.name}`).join(', ');
-          const newNotif: AppNotification =
-            paymentStatus === 'Completed'
-              ? {
-                  id: `ntf-${Date.now()}`,
-                  targetRoles: ['bartender', 'manager'],
-                  title: `New Bar Order ${newOrder.ticketCode}`,
-                  message: `${itemSummary} routed to ${bar.name} (${input.paymentMethod}).`,
-                  category: 'order',
-                  severity: 'info',
-                  read: false,
-                  createdAt: new Date().toISOString(),
-                }
-              : {
-                  id: `ntf-${Date.now()}`,
-                  targetRoles: ['cashier', 'manager'],
-                  title: `Payment ${paymentStatus}: ${newOrder.reference}`,
-                  message: `${input.paymentMethod} transaction did not clear for ${newOrder.ticketCode}.`,
-                  category: 'payment',
-                  severity: paymentStatus === 'Failed' ? 'error' : 'warning',
-                  read: false,
-                  createdAt: new Date().toISOString(),
-                };
-
-          return {
-            ...prev,
-            nextTicketNumber: (prev.nextTicketNumber || 1) + 1,
-            orders: [newOrder, ...prev.orders],
-            products: updatedProducts,
-            cashSessions: updatedSessions,
-            team: updatedTeam,
-            hourlySeries: updatedSeries,
-            notifications: [newNotif, ...prev.notifications],
-          };
-        },
+      dispatch(
+        'createOrder',
         {
-          action: 'CREATE_ORDER',
-          entity: newOrder.reference,
-          summary: `${newOrder.ticketCode} · ${newOrder.paymentMethod} (${paymentStatus})`,
-        }
-      );
-
-      if (paymentStatus === 'Completed') {
-        pushToast({
-          title: `Order ${newOrder.ticketCode} Sent to ${bar.name}`,
-          description: effectiveOnline
-            ? `Payment confirmed (${input.paymentMethod}). Bartender queue & stock updated live.`
-            : 'Saved offline. Queued for synchronization when online.',
-          tone: 'success',
-        });
-      } else {
-        pushToast({
-          title: `Transaction ${newOrder.reference} ${paymentStatus}`,
-          description: 'Logged in Cashier alerts for follow-up.',
-          tone: paymentStatus === 'Failed' ? 'error' : 'warning',
-        });
-      }
-
-      return newOrder;
-    },
-    [state.orders.length, state.nextTicketNumber, state.bars, state.team, state.activeEventId, state.cashSessions, commitState, effectiveOnline, pushToast]
-  );
-
-  const retryOrderPayment = useCallback(
-    (orderId: string, method: PaymentMethod) => {
-      commitState(
+          eventId: st.activeEventId,
+          items: items.map((it) => ({ productId: it.productId, qty: it.qty })),
+          discountAmount,
+          discountReason: input.discountReason,
+          paymentMethod: input.paymentMethod,
+          omReference: input.omReference,
+          cashSessionId: session?.id && !session.id.startsWith('tmp-') ? session.id : undefined,
+        },
+        `Order at ${barName || 'bar'}`,
         (prev) => {
-          const target = prev.orders.find((o) => o.id === orderId);
-          if (!target || target.paymentStatus === 'Completed') return prev;
-
-          const updatedOrders = prev.orders.map((o) =>
-            o.id === orderId
-              ? { ...o, paymentMethod: method, paymentStatus: 'Completed' as PaymentStatus }
-              : o
-          );
-
-          const updatedProducts = prev.products.map((p) => {
-            const ordered = target.items.find((i) => i.productId === p.id);
-            if (!ordered) return p;
-            const nextStock = Math.max(0, p.stock - ordered.qty);
-            return { ...p, stock: nextStock, isOutOfStock: nextStock === 0 };
-          });
-
-          const updatedSessions =
-            method === 'Cash'
-              ? prev.cashSessions.map((s) => {
-                  if (s.status !== 'open' || s.cashierId !== target.cashierId) return s;
-                  const nextSales = s.cashSales + target.total;
-                  return {
-                    ...s,
-                    cashSales: nextSales,
-                    theoreticalBalance: s.initialFloat + nextSales + s.inflows - s.outflows,
-                  };
-                })
-              : prev.cashSessions;
-
-          const notif: AppNotification = {
-            id: `ntf-${Date.now()}`,
-            targetRoles: ['bartender', 'cashier'],
-            title: `Payment Recovered: ${target.ticketCode}`,
-            message: `${target.reference} cleared via ${method}. Dispatched to ${target.barName}.`,
-            category: 'order',
-            severity: 'success',
-            read: false,
+          optimisticOrder = {
+            id: `tmp-${opId}`,
+            clientOpId: opId,
+            reference: 'TX-pending',
+            ticketCode: `#AV-${prev.nextTicketNumber}`,
+            eventId: prev.activeEventId,
+            barId,
+            barName,
+            items,
+            subtotal,
+            discountAmount,
+            discountReason: input.discountReason,
+            total,
+            paymentMethod: input.paymentMethod,
+            paymentStatus,
+            fulfillmentStatus: 'Pending',
+            cashierId: actor?.id ?? '',
+            cashierName: actor?.name ?? 'Cashier',
             createdAt: new Date().toISOString(),
+            omReference: input.omReference,
+            sessionId: session?.id,
+            offlineCreated: simulateOfflineRef.current,
           };
-
+          const deduct = isCash;
           return {
             ...prev,
-            orders: updatedOrders,
-            products: updatedProducts,
-            cashSessions: updatedSessions,
-            notifications: [notif, ...prev.notifications],
+            orders: [optimisticOrder, ...prev.orders],
+            nextTicketNumber: prev.nextTicketNumber + 1,
+            products: deduct
+              ? prev.products.map((p) => {
+                  const qty = items.filter((it) => it.productId === p.id).reduce((sum, it) => sum + it.qty, 0);
+                  if (!qty) return p;
+                  const stock = Math.max(0, p.stock - qty);
+                  return { ...p, stock, isOutOfStock: stock === 0 };
+                })
+              : prev.products,
+            cashSessions:
+              isCash && session
+                ? prev.cashSessions.map((s2) =>
+                    s2.id === session.id
+                      ? { ...s2, cashSales: s2.cashSales + total, theoreticalBalance: s2.theoreticalBalance + total }
+                      : s2,
+                  )
+                : prev.cashSessions,
           };
         },
-        { action: 'RETRY_PAYMENT', entity: orderId, summary: `Recovered payment via ${method}` }
+        undefined,
+        opId,
       );
-      pushToast({
-        title: 'Payment Confirmed',
-        description: 'Order automatically dispatched to bar preparation queue.',
-        tone: 'success',
-      });
+      return (optimisticOrder ?? stateRef.current.orders.find((o) => o.clientOpId === opId)) as OrderTransaction;
     },
-    [commitState, pushToast]
+    [dispatch, getActorMember],
   );
+
+  const confirmOrderPayment = useCallback(
+    (orderId: string, method: PaymentMethod, reference?: string) => {
+      const local = findOrderLocal(orderId);
+      applyLocal((prev) => ({
+        ...prev,
+        orders: prev.orders.map((o) =>
+          o.id === local?.id ? { ...o, paymentStatus: 'Completed', paymentMethod: method, omReference: reference ?? o.omReference } : o,
+        ),
+        products: prev.products.map((p) => {
+          const qty = (local?.items ?? []).filter((it) => it.productId === p.id).reduce((s2, it) => s2 + it.qty, 0);
+          if (!qty || local?.paymentStatus === 'Completed') return p;
+          const stock = Math.max(0, p.stock - qty);
+          return { ...p, stock, isOutOfStock: stock === 0 };
+        }),
+      }));
+      void (async () => {
+        const realId = await resolveOrderId(orderId);
+        enqueueOp('confirmPayment', { orderId: realId, method, reference }, 'Confirm payment');
+      })();
+    },
+    [applyLocal, enqueueOp, resolveOrderId],
+  );
+
+  const retryOrderPayment = confirmOrderPayment;
 
   const requestOrderRefund = useCallback(
-    (orderId: string) => {
-      commitState(
-        (prev) => {
-          const order = prev.orders.find((o) => o.id === orderId);
-          if (!order) return prev;
-          const notif: AppNotification = {
-            id: `ntf-${Date.now()}`,
-            targetRoles: ['manager', 'owner'],
-            title: `Refund Authorization Needed (${order.reference})`,
-            message: `Cashier requested refund for ticket ${order.ticketCode}.`,
-            category: 'payment',
-            severity: 'warning',
-            read: false,
-            createdAt: new Date().toISOString(),
-          };
-          return {
-            ...prev,
-            orders: prev.orders.map((o) =>
-              o.id === orderId ? { ...o, refundRequested: true } : o
-            ),
-            notifications: [notif, ...prev.notifications],
-          };
-        },
-        { action: 'REQUEST_REFUND', entity: orderId, summary: 'Requested manager refund approval' }
-      );
-      pushToast({
-        title: 'Refund Request Sent',
-        description: 'Waiting for Event Manager or Owner authorization.',
-        tone: 'info',
-      });
+    (orderId: string, reason?: string) => {
+      const local = findOrderLocal(orderId);
+      applyLocal((prev) => ({
+        ...prev,
+        orders: prev.orders.map((o) => (o.id === local?.id ? { ...o, refundRequested: true, refundReason: reason ?? o.refundReason } : o)),
+      }));
+      void (async () => {
+        const realId = await resolveOrderId(orderId);
+        enqueueOp('requestRefund', { orderId: realId, reason }, 'Request refund');
+      })();
     },
-    [commitState, pushToast]
+    [applyLocal, enqueueOp, resolveOrderId],
   );
 
   const authorizeOrderRefund = useCallback(
-    (orderId: string, authorizerName: string) => {
-      commitState(
-        (prev) => {
-          const order = prev.orders.find((o) => o.id === orderId);
-          if (!order || order.paymentStatus === 'Refunded') return prev;
-          const updatedSessions =
-            order.paymentMethod === 'Cash'
-              ? prev.cashSessions.map((s) => {
-                  if (s.status !== 'open' || s.cashierId !== order.cashierId) return s;
-                  const nextSales = Math.max(0, s.cashSales - order.total);
-                  return {
-                    ...s,
-                    cashSales: nextSales,
-                    theoreticalBalance: s.initialFloat + nextSales + s.inflows - s.outflows,
-                  };
-                })
-              : prev.cashSessions;
-
-          const notif: AppNotification = {
-            id: `ntf-${Date.now()}`,
-            targetRoles: ['cashier'],
-            title: `Refund Authorized: ${order.reference}`,
-            message: `${authorizerName} approved refund for ${order.ticketCode}.`,
-            category: 'payment',
-            severity: 'info',
-            read: false,
-            createdAt: new Date().toISOString(),
-          };
-
-          return {
-            ...prev,
-            orders: prev.orders.map((o) =>
-              o.id === orderId
-                ? {
-                    ...o,
-                    paymentStatus: 'Refunded',
-                    refundRequested: false,
-                    refundAuthorizedBy: authorizerName,
-                  }
-                : o
-            ),
-            cashSessions: updatedSessions,
-            notifications: [notif, ...prev.notifications],
-          };
-        },
-        { action: 'AUTHORIZE_REFUND', entity: orderId, summary: `Refund authorized by ${authorizerName}` }
-      );
-      pushToast({
-        title: 'Refund Authorized',
-        description: 'Transaction status updated to Refunded.',
-        tone: 'success',
-      });
+    (orderId: string, _authorizerName?: string) => {
+      const local = findOrderLocal(orderId);
+      const actor = getActorMember();
+      applyLocal((prev) => ({
+        ...prev,
+        orders: prev.orders.map((o) =>
+          o.id === local?.id
+            ? {
+                ...o,
+                paymentStatus: 'Refunded',
+                fulfillmentStatus: o.fulfillmentStatus === 'Picked Up' ? o.fulfillmentStatus : 'Cancelled',
+                refundAuthorizedBy: actor?.name,
+                refundAuthorizedAt: new Date().toISOString(),
+              }
+            : o,
+        ),
+        products: prev.products.map((p) => {
+          const qty = (local?.items ?? []).filter((it) => it.productId === p.id).reduce((s2, it) => s2 + it.qty, 0);
+          if (!qty || local?.paymentStatus !== 'Completed') return p;
+          return { ...p, stock: p.stock + qty, isOutOfStock: false };
+        }),
+      }));
+      void (async () => {
+        const realId = await resolveOrderId(orderId);
+        enqueueOp('authorizeRefund', { orderId: realId }, 'Authorize refund');
+      })();
     },
-    [commitState, pushToast]
+    [applyLocal, enqueueOp, getActorMember, resolveOrderId],
+  );
+
+  const cancelOrder = useCallback(
+    (orderId: string, reason?: string) => {
+      const local = findOrderLocal(orderId);
+      applyLocal((prev) => ({
+        ...prev,
+        orders: prev.orders.map((o) =>
+          o.id === local?.id ? { ...o, paymentStatus: 'Cancelled', fulfillmentStatus: 'Cancelled' } : o,
+        ),
+        products: prev.products.map((p) => {
+          const qty = (local?.items ?? []).filter((it) => it.productId === p.id).reduce((s2, it) => s2 + it.qty, 0);
+          if (!qty || local?.paymentStatus !== 'Completed') return p;
+          return { ...p, stock: p.stock + qty, isOutOfStock: false };
+        }),
+      }));
+      void (async () => {
+        const realId = await resolveOrderId(orderId);
+        enqueueOp('cancelOrder', { orderId: realId, reason }, 'Cancel order');
+      })();
+    },
+    [applyLocal, enqueueOp, resolveOrderId],
   );
 
   const validateTicketPickup = useCallback(
     (orderId: string) => {
-      if (!hasPermission(state.activeRole, 'cashier:operate')) {
-        pushToast({
-          title: 'Access Denied',
-          description: 'Staff members are not permitted to validate customer tickets.',
-          tone: 'error',
-        });
+      const local = findOrderLocal(orderId);
+      if (local && local.fulfillmentStatus !== 'Ready') {
+        toastError('Only Ready orders can be picked up.');
         return;
       }
-      commitState(
-        (prev) => ({
-          ...prev,
-          orders: prev.orders.map((o) =>
-            o.id === orderId
-              ? { ...o, fulfillmentStatus: 'Picked Up', pickedUpAt: new Date().toISOString() }
-              : o
-          ),
-        }),
-        { action: 'TICKET_PICKUP', entity: orderId, summary: 'Ticket validated & picked up' }
-      );
-      pushToast({
-        title: 'Ticket Validated',
-        description: 'Order marked as Picked Up across Cashier and Bartender.',
-        tone: 'success',
-      });
+      applyLocal((prev) => ({
+        ...prev,
+        orders: prev.orders.map((o) =>
+          o.id === local?.id ? { ...o, fulfillmentStatus: 'Picked Up', pickedUpAt: new Date().toISOString() } : o,
+        ),
+      }));
+      void (async () => {
+        const realId = await resolveOrderId(orderId);
+        enqueueOp('ticketPickup', { orderId: realId }, 'Ticket pickup');
+      })();
     },
-    [state.activeRole, commitState, pushToast]
+    [applyLocal, enqueueOp, resolveOrderId, toastError],
   );
 
+  // ----- cash register -----
   const openCashSession = useCallback(
     (initialFloat: number) => {
-      commitState(
+      const st = stateRef.current;
+      const actor = getActorMember(st);
+      dispatch(
+        'openCashSession',
+        { eventId: st.activeEventId, initialFloat },
+        'Open cash session',
         (prev) => {
-          const cashier = prev.team.find((m) => m.role === 'cashier') || prev.team[0];
-          const newSession: CashRegisterSession = {
-            id: `ses-${Date.now()}`,
-            cashierId: cashier.id,
-            cashierName: cashier.name,
+          const opIdHolder = prev; // id assigned below via closure trick not needed: use Date-based temp then replaced by snapshot
+          void opIdHolder;
+          const session: CashRegisterSession = {
+            id: `tmp-open-${Date.now()}`,
+            cashierId: actor?.id ?? '',
+            cashierName: actor?.name ?? 'Cashier',
             eventId: prev.activeEventId,
             status: 'open',
             openedAt: new Date().toISOString(),
@@ -925,2072 +872,1124 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
             theoreticalBalance: initialFloat,
             movements: [],
           };
-          return {
-            ...prev,
-            cashSessions: [newSession, ...prev.cashSessions],
-          };
+          return { ...prev, cashSessions: [session, ...prev.cashSessions] };
         },
-        { action: 'OPEN_REGISTER', entity: 'CashRegister', summary: `Opened drawer with ${initialFloat} F` }
       );
-      pushToast({
-        title: 'Cash Register Opened',
-        description: 'Shift cash drawer is now active and tracking cash sales.',
-        tone: 'success',
-      });
     },
-    [commitState, pushToast]
+    [dispatch, getActorMember],
   );
 
   const recordCashMovement = useCallback(
     (type: 'in' | 'out', amount: number, reason: string, authorizedBy: string) => {
-      commitState(
-        (prev) => {
-          const openSession = prev.cashSessions.find((s) => s.status === 'open');
-          if (!openSession) return prev;
-          const movement = {
-            id: `mov-${Date.now()}`,
+      if (!(amount > 0)) {
+        toastError('Amount must be positive.');
+        return;
+      }
+      const st = stateRef.current;
+      const actor = getActorMember(st);
+      const session =
+        st.cashSessions.find((s2) => s2.status === 'open' && s2.eventId === st.activeEventId && (!actor || s2.cashierId === actor.id)) ??
+        st.cashSessions.find((s2) => s2.status === 'open');
+      applyLocal((prev) => ({
+        ...prev,
+        cashSessions: prev.cashSessions.map((s2) =>
+          session && s2.id === session.id
+            ? {
+                ...s2,
+                inflows: s2.inflows + (type === 'in' ? amount : 0),
+                outflows: s2.outflows + (type === 'out' ? amount : 0),
+                theoreticalBalance: s2.theoreticalBalance + (type === 'in' ? amount : -amount),
+                movements: [
+                  ...s2.movements,
+                  {
+                    id: `tmp-mv-${Date.now()}`,
+                    type,
+                    amount,
+                    reason,
+                    authorizedBy: actor?.name ?? authorizedBy,
+                    createdAt: new Date().toISOString(),
+                  },
+                ],
+              }
+            : s2,
+        ),
+      }));
+      void (async () => {
+        const realSessionId = session ? await resolveSessionId(session.id) : undefined;
+        if (!realSessionId) return;
+        enqueueOp(
+          'recordCashMovement',
+          {
+            sessionId: realSessionId,
             type,
             amount,
             reason,
-            authorizedBy,
-            createdAt: new Date().toISOString(),
-          };
-          const inflows = type === 'in' ? openSession.inflows + amount : openSession.inflows;
-          const outflows = type === 'out' ? openSession.outflows + amount : openSession.outflows;
-          const theoreticalBalance =
-            openSession.initialFloat + openSession.cashSales + inflows - outflows;
-
-          return {
-            ...prev,
-            cashSessions: prev.cashSessions.map((s) =>
-              s.id === openSession.id
-                ? {
-                    ...s,
-                    inflows,
-                    outflows,
-                    theoreticalBalance,
-                    movements: [movement, ...s.movements],
-                  }
-                : s
-            ),
-          };
-        },
-        { action: 'CASH_MOVEMENT', entity: 'CashRegister', summary: `${type.toUpperCase()} ${amount} F · ${reason}` }
-      );
-      pushToast({
-        title: type === 'in' ? 'Cash Inflow Recorded' : 'Cash Outflow Recorded',
-        description: 'Theoretical register balance recalculated.',
-        tone: 'info',
-      });
+            approverId: authorizedBy && /^[0-9a-f-]{36}$/i.test(authorizedBy) ? authorizedBy : undefined,
+          },
+          type === 'in' ? 'Cash in' : 'Cash out',
+        );
+      })();
     },
-    [commitState, pushToast]
+    [applyLocal, enqueueOp, getActorMember, resolveSessionId, toastError],
   );
 
   const closeCashSession = useCallback(
     (countedCash: number, notes: string) => {
-      commitState(
-        (prev) => {
-          const openSession = prev.cashSessions.find((s) => s.status === 'open');
-          if (!openSession) return prev;
-          const variance = countedCash - openSession.theoreticalBalance;
-
-          const notifs =
-            variance !== 0
-              ? [
-                  {
-                    id: `ntf-${Date.now()}`,
-                    targetRoles: ['manager', 'owner'] as Role[],
-                    title: `Cash Register Variance (${variance > 0 ? '+' : ''}${variance} F)`,
-                    message: `${openSession.cashierName} closed drawer with counted ${countedCash} F vs theoretical ${openSession.theoreticalBalance} F.`,
-                    category: 'cash' as const,
-                    severity: 'warning' as const,
-                    read: false,
-                    createdAt: new Date().toISOString(),
-                  },
-                  ...prev.notifications,
-                ]
-              : prev.notifications;
-
-          return {
-            ...prev,
-            cashSessions: prev.cashSessions.map((s) =>
-              s.id === openSession.id
-                ? {
-                    ...s,
-                    status: 'closed',
-                    closedAt: new Date().toISOString(),
-                    countedCash,
-                    variance,
-                    notes,
-                  }
-                : s
-            ),
-            notifications: notifs,
-          };
-        },
-        { action: 'CLOSE_REGISTER', entity: 'CashRegister', summary: `Closed drawer · counted ${countedCash} F` }
-      );
-      pushToast({
-        title: 'Cash Session Closed & Archived',
-        description: 'Reconciliation snapshot saved to Cash History and Manager reports.',
-        tone: 'success',
-      });
+      const st = stateRef.current;
+      const actor = getActorMember(st);
+      const session =
+        st.cashSessions.find((s2) => s2.status === 'open' && s2.eventId === st.activeEventId && (!actor || s2.cashierId === actor.id)) ??
+        st.cashSessions.find((s2) => s2.status === 'open');
+      applyLocal((prev) => ({
+        ...prev,
+        cashSessions: prev.cashSessions.map((s2) =>
+          session && s2.id === session.id
+            ? {
+                ...s2,
+                status: 'closed' as const,
+                closedAt: new Date().toISOString(),
+                countedCash,
+                variance: countedCash - s2.theoreticalBalance,
+                notes: notes || undefined,
+              }
+            : s2,
+        ),
+      }));
+      void (async () => {
+        if (!session) return;
+        const realSessionId = await resolveSessionId(session.id);
+        enqueueOp('closeCashSession', { sessionId: realSessionId, countedCash, notes }, 'Close cash session');
+      })();
     },
-    [commitState, pushToast]
+    [applyLocal, enqueueOp, getActorMember, resolveSessionId],
   );
 
-  const acceptOrder = useCallback(
-    (orderId: string) => {
-      commitState(
-        (prev) => {
-          const bartender = prev.team.find((m) => m.role === 'bartender') || prev.team[0];
-          return {
-            ...prev,
-            orders: prev.orders.map((o) =>
-              o.id === orderId
-                ? {
-                    ...o,
-                    fulfillmentStatus: 'Accepted',
-                    bartenderId: bartender.id,
-                    bartenderName: bartender.name,
-                    acceptedAt: new Date().toISOString(),
-                  }
-                : o
-            ),
-          };
-        },
-        { action: 'ACCEPT_ORDER', entity: orderId, summary: 'Bartender accepted order' }
-      );
+  // ----- bartender -----
+  const prepAction = useCallback(
+    (orderId: string, action: 'accept' | 'prepare' | 'ready') => {
+      const local = findOrderLocal(orderId);
+      const actor = getActorMember();
+      const nextStatus = action === 'accept' ? 'Accepted' : action === 'prepare' ? 'Preparing' : 'Ready';
+      applyLocal((prev) => ({
+        ...prev,
+        orders: prev.orders.map((o) =>
+          o.id === local?.id
+            ? {
+                ...o,
+                fulfillmentStatus: nextStatus as OrderTransaction['fulfillmentStatus'],
+                bartenderId: action === 'accept' ? actor?.id ?? o.bartenderId : o.bartenderId,
+                bartenderName: action === 'accept' ? actor?.name ?? o.bartenderName : o.bartenderName,
+                acceptedAt: action === 'accept' ? new Date().toISOString() : o.acceptedAt,
+                prepStartedAt: action === 'prepare' ? new Date().toISOString() : o.prepStartedAt,
+                readyAt: action === 'ready' ? new Date().toISOString() : o.readyAt,
+              }
+            : o,
+        ),
+      }));
+      void (async () => {
+        const realId = await resolveOrderId(orderId);
+        enqueueOp('prepTransition', { orderId: realId, action }, `Order ${action}`);
+      })();
     },
-    [commitState]
+    [applyLocal, enqueueOp, getActorMember, resolveOrderId],
   );
-
-  const startOrderPrep = useCallback(
-    (orderId: string) => {
-      commitState(
-        (prev) => {
-          const bartender = prev.team.find((m) => m.role === 'bartender') || prev.team[0];
-          return {
-            ...prev,
-            orders: prev.orders.map((o) =>
-              o.id === orderId
-                ? {
-                    ...o,
-                    fulfillmentStatus: 'Preparing',
-                    bartenderId: o.bartenderId || bartender.id,
-                    bartenderName: o.bartenderName || bartender.name,
-                    acceptedAt: o.acceptedAt || new Date().toISOString(),
-                    prepStartedAt: new Date().toISOString(),
-                  }
-                : o
-            ),
-          };
-        },
-        { action: 'START_PREP', entity: orderId, summary: 'Bartender started preparation' }
-      );
-    },
-    [commitState]
-  );
-
-  const markOrderReady = useCallback(
-    (orderId: string) => {
-      commitState(
-        (prev) => {
-          const order = prev.orders.find((o) => o.id === orderId);
-          if (!order) return prev;
-          const bartender = prev.team.find((m) => m.role === 'bartender') || prev.team[0];
-          const notif: AppNotification = {
-            id: `ntf-${Date.now()}`,
-            targetRoles: ['cashier', 'staff', 'manager'],
-            title: `Order ${order.ticketCode} Ready for Pickup`,
-            message: `${order.barName} finished preparing ${order.items.map((i) => `${i.qty}x ${i.name}`).join(', ')}.`,
-            category: 'order',
-            severity: 'success',
-            read: false,
-            createdAt: new Date().toISOString(),
-          };
-          return {
-            ...prev,
-            orders: prev.orders.map((o) =>
-              o.id === orderId
-                ? {
-                    ...o,
-                    fulfillmentStatus: 'Ready',
-                    readyAt: new Date().toISOString(),
-                    bartenderId: o.bartenderId || bartender.id,
-                    bartenderName: o.bartenderName || bartender.name,
-                  }
-                : o
-            ),
-            team: prev.team.map((m) =>
-              m.id === (order.bartenderId || bartender.id)
-                ? { ...m, ordersHandled: m.ordersHandled + 1, lastActiveAt: new Date().toISOString() }
-                : m
-            ),
-            notifications: [notif, ...prev.notifications],
-          };
-        },
-        { action: 'ORDER_READY', entity: orderId, summary: 'Order marked Ready for pickup' }
-      );
-      pushToast({
-        title: 'Order Marked Ready',
-        description: 'Cashier and Pickup Staff notified in real time.',
-        tone: 'success',
-      });
-    },
-    [commitState, pushToast]
-  );
+  const acceptOrder = useCallback((id: string) => prepAction(id, 'accept'), [prepAction]);
+  const startOrderPrep = useCallback((id: string) => prepAction(id, 'prepare'), [prepAction]);
+  const markOrderReady = useCallback((id: string) => prepAction(id, 'ready'), [prepAction]);
 
   const reportProductStock = useCallback(
-    (
-      productId: string,
-      proposedQty: number,
-      reason: string,
-      type: 'adjustment' | 'rupture' | 'anomaly'
-    ) => {
-      commitState(
+    (productId: string, proposedQty: number, reason: string, type: 'adjustment' | 'rupture' | 'anomaly') => {
+      dispatch(
+        'reportStock',
+        { productId, proposedQty, reason, type },
+        `Stock ${type} report`,
         (prev) => {
           const prod = prev.products.find((p) => p.id === productId);
           if (!prod) return prev;
-          const bar = prev.bars.find((b) => b.id === prod.barId);
-          const actor = prev.team.find((m) => m.role === prev.activeRole) || prev.team[0];
-          const delta = Math.abs(proposedQty - prod.stock);
-          const requiresOwner = delta >= 15 || prod.price >= 50000;
-
-          const req: StockAdjustmentRequest = {
-            id: `adj-${Date.now()}`,
-            productId: prod.id,
-            productName: prod.name,
-            barId: prod.barId,
-            barName: bar?.name || 'Bar Station',
-            currentQty: prod.stock,
-            proposedQty,
-            reason,
-            type,
-            requiresOwner,
-            status: 'Pending',
-            requestedBy: actor.name,
-            requestedRole: prev.activeRole,
-            createdAt: new Date().toISOString(),
-          };
-
-          // Immediate out-of-stock flag if bartender declares rupture
-          const updatedProducts =
-            type === 'rupture'
-              ? prev.products.map((p) =>
-                  p.id === productId ? { ...p, stock: 0, isOutOfStock: true } : p
-                )
-              : prev.products;
-
-          const notif: AppNotification = {
-            id: `ntf-${Date.now()}`,
-            targetRoles: requiresOwner ? ['owner', 'manager', 'cashier'] : ['manager', 'cashier'],
-            title:
-              type === 'rupture'
-                ? `Out-of-Stock Alert: ${prod.name}`
-                : type === 'anomaly'
-                  ? `Stock Anomaly Flagged: ${prod.name}`
-                  : `Stock Adjustment Proposed: ${prod.name}`,
-            message: `${actor.name} (${prev.activeRole}) reported ${proposedQty} units · ${reason}`,
-            category: 'stock',
-            severity: type === 'rupture' ? 'error' : 'warning',
-            read: false,
-            createdAt: new Date().toISOString(),
-          };
-
+          const requiresOwner = Math.abs(proposedQty - prod.stock) >= 15 || prod.price >= 50000;
+          const actor = getActorMember(prev);
           return {
             ...prev,
-            products: updatedProducts,
-            stockAdjustments: [req, ...prev.stockAdjustments],
-            notifications: [notif, ...prev.notifications],
+            products:
+              type === 'rupture'
+                ? prev.products.map((p) => (p.id === productId ? { ...p, isOutOfStock: true } : p))
+                : prev.products,
+            stockAdjustments: [
+              {
+                id: `tmp-adj-${Date.now()}`,
+                productId,
+                productName: prod.name,
+                barId: prod.barId,
+                barName: prev.bars.find((b2) => b2.id === prod.barId)?.name ?? '',
+                currentQty: prod.stock,
+                proposedQty,
+                reason,
+                type,
+                requiresOwner,
+                status: 'Pending' as const,
+                requestedBy: actor?.name ?? 'Staff',
+                requestedRole: actor?.role ?? 'bartender',
+                createdAt: new Date().toISOString(),
+              },
+              ...prev.stockAdjustments,
+            ],
           };
         },
-        { action: 'STOCK_REPORT', entity: productId, summary: `${type}: ${reason}` }
       );
-      pushToast({
-        title: type === 'rupture' ? 'Out-of-Stock Broadcasted' : 'Stock Report Submitted',
-        description: 'Visible immediately to POS Cashiers, Managers & Owner.',
-        tone: type === 'rupture' ? 'warning' : 'info',
-      });
     },
-    [commitState, pushToast]
+    [dispatch, getActorMember],
   );
 
   const reviewStockAdjustment = useCallback(
     (adjustmentId: string, decision: 'Approved' | 'Rejected') => {
-      commitState(
-        (prev) => {
-          const adj = prev.stockAdjustments.find((a) => a.id === adjustmentId);
-          if (!adj || adj.status !== 'Pending') return prev;
-          const reviewer = prev.team.find((m) => m.role === prev.activeRole)?.name || 'Supervisor';
-
-          const updatedProducts =
-            decision === 'Approved'
-              ? prev.products.map((p) =>
-                  p.id === adj.productId
-                    ? {
-                        ...p,
-                        stock: adj.proposedQty,
-                        isOutOfStock: adj.proposedQty === 0,
-                      }
-                    : p
-                )
-              : prev.products;
-
-          return {
-            ...prev,
-            products: updatedProducts,
-            stockAdjustments: prev.stockAdjustments.map((a) =>
-              a.id === adjustmentId ? { ...a, status: decision, reviewedBy: reviewer } : a
-            ),
-          };
-        },
-        { action: 'REVIEW_STOCK', entity: adjustmentId, summary: `Stock adjustment ${decision}` }
-      );
-      pushToast({
-        title: `Stock Adjustment ${decision}`,
-        description: decision === 'Approved' ? 'Inventory counts updated across all bars.' : 'Adjustment rejected.',
-        tone: decision === 'Approved' ? 'success' : 'info',
-      });
+      const local = stateRef.current.stockAdjustments.find((a) => a.id === adjustmentId);
+      applyLocal((prev) => ({
+        ...prev,
+        stockAdjustments: prev.stockAdjustments.map((a) => (a.id === adjustmentId ? { ...a, status: decision } : a)),
+        products: prev.products.map((p) => {
+          if (!local || p.id !== local.productId) return p;
+          if (decision === 'Approved' && local.type !== 'rupture') {
+            const stock = Math.max(0, p.stock + (local.proposedQty - local.currentQty));
+            return { ...p, stock, isOutOfStock: stock === 0 };
+          }
+          if (decision === 'Rejected' && local.type === 'rupture') return { ...p, isOutOfStock: false };
+          return p;
+        }),
+      }));
+      void (async () => {
+        await flushOutbox();
+        await fetchSnapshot();
+        const real = stateRef.current.stockAdjustments.find((a) => a.id === adjustmentId);
+        const targetId = real?.id && !real.id.startsWith('tmp-') ? real.id : adjustmentId;
+        // Match a still-pending server request for the same product as a fallback.
+        const pending = targetId.startsWith('tmp-')
+          ? stateRef.current.stockAdjustments.find((a) => a.productId === local?.productId && a.status === 'Pending')
+          : undefined;
+        enqueueOp('reviewStockAdjustment', { requestId: pending?.id ?? targetId, decision }, `Stock ${decision.toLowerCase()}`);
+      })();
     },
-    [commitState, pushToast]
+    [applyLocal, enqueueOp, fetchSnapshot, flushOutbox],
   );
 
+  // ----- manager / owner -----
   const createIncident = useCallback(
     (title: string, severity: 'Low' | 'Medium' | 'High', barId: string | undefined, notes: string) => {
-      commitState(
-        (prev) => {
-          const actor = prev.team.find((m) => m.role === prev.activeRole)?.name || 'Event Manager';
-          const inc: IncidentReport = {
-            id: `inc-${Date.now()}`,
-            eventId: prev.activeEventId,
-            barId,
-            title,
-            severity,
-            status: 'Open',
-            reportedBy: actor,
-            createdAt: new Date().toISOString(),
-            notes,
-          };
-          return {
-            ...prev,
-            incidents: [inc, ...prev.incidents],
-          };
-        },
-        { action: 'CREATE_INCIDENT', entity: 'Incident', summary: title }
+      const actor = getActorMember();
+      dispatch(
+        'createIncident',
+        { eventId: stateRef.current.activeEventId, title, severity, barId, notes },
+        `Incident: ${title}`,
+        (prev) => ({
+          ...prev,
+          incidents: [
+            {
+              id: `tmp-inc-${Date.now()}`,
+              eventId: prev.activeEventId,
+              barId,
+              title,
+              severity,
+              status: 'Open',
+              reportedBy: actor?.name ?? 'Manager',
+              createdAt: new Date().toISOString(),
+              notes,
+            } satisfies IncidentReport,
+            ...prev.incidents,
+          ],
+        }),
       );
-      pushToast({
-        title: 'Incident Logged',
-        description: 'Added to operational supervision log.',
-        tone: 'warning',
-      });
     },
-    [commitState, pushToast]
+    [dispatch, getActorMember],
   );
 
   const resolveIncident = useCallback(
     (incidentId: string) => {
-      commitState(
-        (prev) => ({
-          ...prev,
-          incidents: prev.incidents.map((i) =>
-            i.id === incidentId ? { ...i, status: 'Resolved' } : i
-          ),
-        }),
-        { action: 'RESOLVE_INCIDENT', entity: incidentId, summary: 'Marked incident resolved' }
-      );
+      dispatch('resolveIncident', { incidentId }, 'Resolve incident', (prev) => ({
+        ...prev,
+        incidents: prev.incidents.map((i) => (i.id === incidentId ? { ...i, status: 'Resolved' as const } : i)),
+      }));
     },
-    [commitState]
+    [dispatch],
   );
 
   const proposeEventClosure = useCallback(
     (eventId: string) => {
-      commitState(
-        (prev) => {
-          const managerName = prev.team.find((m) => m.role === 'manager')?.name || 'Event Manager';
-          const evt = prev.events.find((e) => e.id === eventId);
-          const notif: AppNotification = {
-            id: `ntf-${Date.now()}`,
-            targetRoles: ['owner'],
-            title: `Event Closure Proposed: ${evt?.name || ''}`,
-            message: `${managerName} proposed final closure. Owner approval required to lock event.`,
-            category: 'system',
-            severity: 'warning',
-            read: false,
-            createdAt: new Date().toISOString(),
-          };
-          return {
-            ...prev,
-            events: prev.events.map((e) =>
-              e.id === eventId ? { ...e, status: 'Closure Proposed', proposedBy: managerName } : e
-            ),
-            notifications: [notif, ...prev.notifications],
-          };
-        },
-        { action: 'PROPOSE_CLOSURE', entity: eventId, summary: 'Manager proposed event closure' }
-      );
-      pushToast({
-        title: 'Closure Proposal Sent',
-        description: 'Awaiting final Owner confirmation.',
-        tone: 'info',
-      });
+      dispatch('proposeClosure', { eventId }, 'Propose closure', (prev) => ({
+        ...prev,
+        events: prev.events.map((e) => (e.id === eventId ? { ...e, status: 'Closure Proposed' as const } : e)),
+      }));
     },
-    [commitState, pushToast]
+    [dispatch],
   );
 
   const confirmEventClosure = useCallback(
     (eventId: string) => {
-      commitState(
-        (prev) => {
-          const ownerName = prev.team.find((m) => m.role === 'owner')?.name || 'Owner';
-          return {
-            ...prev,
-            events: prev.events.map((e) =>
-              e.id === eventId ? { ...e, status: 'Closed', closedBy: ownerName } : e
-            ),
-          };
-        },
-        { action: 'CONFIRM_CLOSURE', entity: eventId, summary: 'Owner confirmed final event closure' }
-      );
-      pushToast({
-        title: 'Event Finalized & Closed',
-        description: 'Final reports locked and archived.',
-        tone: 'success',
-      });
+      const ev = stateRef.current.events.find((e) => e.id === eventId);
+      if (ev && ev.status !== 'Closure Proposed') {
+        toastError('Event must be proposed for closure before confirmation.');
+        return;
+      }
+      dispatch('confirmClosure', { eventId }, 'Confirm closure', (prev) => ({
+        ...prev,
+        events: prev.events.map((e) => (e.id === eventId ? { ...e, status: 'Closed' as const } : e)),
+      }));
     },
-    [commitState, pushToast]
+    [dispatch, toastError],
+  );
+
+  const activateEvent = useCallback(
+    (eventId: string) => {
+      dispatch('activateEvent', { eventId }, 'Activate event', (prev) => ({
+        ...prev,
+        events: prev.events.map((e) => (e.id === eventId ? { ...e, status: 'Active' as const } : e)),
+      }));
+    },
+    [dispatch],
   );
 
   const addTeamMember = useCallback(
     (name: string, email: string, role: Role, barId?: string) => {
-      commitState(
-        (prev) => {
-          const member: TeamMember = {
-            id: `usr-${Date.now()}`,
-            name,
-            email,
-            role,
-            assignedEventId: prev.activeEventId,
-            assignedBarId: barId,
-            status: 'Active',
-            ordersHandled: 0,
-            avgSpeedSeconds: 0,
-            lastActiveAt: new Date().toISOString(),
-          };
-          return { ...prev, team: [member, ...prev.team] };
-        },
-        { action: 'INVITE_MEMBER', entity: email, summary: `Added ${name} as ${role}` }
+      const st = stateRef.current;
+      dispatch(
+        'addTeamMember',
+        { organizationId: st.activeOrganizationId, eventId: st.activeEventId, name, email, role, barId },
+        `Add ${name}`,
+        (prev) => ({
+          ...prev,
+          team: [
+            ...prev.team,
+            {
+              id: `tmp-member-${Date.now()}`,
+              name,
+              email,
+              role,
+              assignedEventId: prev.activeEventId,
+              assignedBarId: barId,
+              dutyStatus: 'Off Duty',
+              status: 'Active',
+              ordersHandled: 0,
+              avgSpeedSeconds: 0,
+              lastActiveAt: new Date().toISOString(),
+            } satisfies TeamMember,
+          ],
+        }),
       );
-      pushToast({ title: 'Team Member Added', description: `${name} assigned to active event.`, tone: 'success' });
     },
-    [commitState, pushToast]
+    [dispatch],
   );
 
   const updateTeamMemberRole = useCallback(
     (memberId: string, role: Role, barId?: string) => {
-      commitState(
+      dispatch(
+        'updateTeamMemberRole',
+        { organizationId: stateRef.current.activeOrganizationId, eventId: stateRef.current.activeEventId, memberId, role, barId },
+        'Change member role',
         (prev) => ({
           ...prev,
-          team: prev.team.map((m) =>
-            m.id === memberId ? { ...m, role, assignedBarId: barId ?? m.assignedBarId } : m
-          ),
+          team: prev.team.map((m) => (m.id === memberId ? { ...m, role, assignedBarId: barId ?? m.assignedBarId } : m)),
         }),
-        { action: 'UPDATE_ROLE', entity: memberId, summary: `Changed role to ${role}` }
       );
     },
-    [commitState]
+    [dispatch],
   );
 
   const removeTeamMember = useCallback(
     (memberId: string) => {
-      commitState(
-        (prev) => ({
-          ...prev,
-          team: prev.team.filter((m) => m.id !== memberId),
-        }),
-        { action: 'REMOVE_MEMBER', entity: memberId, summary: 'Removed member from organization' }
+      dispatch(
+        'removeTeamMember',
+        { organizationId: stateRef.current.activeOrganizationId, memberId },
+        'Remove member',
+        (prev) => ({ ...prev, team: prev.team.filter((m) => m.id !== memberId) }),
       );
     },
-    [commitState]
+    [dispatch],
   );
 
   const addBarStation = useCallback(
     (name: string, zone: string, capacityPerHour: number) => {
-      commitState(
-        (prev) => {
-          const bar: BarStation = {
-            id: `bar-${Date.now()}`,
-            eventId: prev.activeEventId,
-            name,
-            zone,
-            status: 'Active',
-            capacityPerHour,
-          };
-          return { ...prev, bars: [...prev.bars, bar] };
-        },
-        { action: 'ADD_BAR', entity: name, summary: `Created bar station ${name}` }
+      dispatch(
+        'addBar',
+        { eventId: stateRef.current.activeEventId, name, zone, capacityPerHour },
+        `Add bar ${name}`,
+        (prev) => ({
+          ...prev,
+          bars: [
+            ...prev.bars,
+            { id: `tmp-bar-${Date.now()}`, eventId: prev.activeEventId, name, zone, status: 'Active' as const, capacityPerHour },
+          ],
+        }),
       );
-      pushToast({ title: 'Bar Station Created', description: `${name} is now active.`, tone: 'success' });
     },
-    [commitState, pushToast]
+    [dispatch],
   );
 
   const upsertProduct = useCallback(
     (product: Omit<Product, 'id'> & { id?: string }) => {
-      commitState(
-        (prev) => {
-          const resolvedImage =
-            product.imageUrl?.trim() || getDefaultProductImage(product.id, product.category);
-          if (product.id) {
-            return {
-              ...prev,
-              products: prev.products.map((p) =>
-                p.id === product.id
-                  ? { ...p, ...product, id: product.id, imageUrl: resolvedImage }
-                  : p
-              ),
-            };
-          }
-          const created: Product = {
-            ...product,
-            id: `prd-${Date.now()}`,
-            imageUrl: resolvedImage,
+      dispatch('upsertProduct', { ...product }, product.id ? 'Update product' : 'Create product', (prev) => {
+        if (product.id) {
+          return {
+            ...prev,
+            products: prev.products.map((p) =>
+              p.id === product.id ? { ...product, id: p.id, stock: p.stock } : p,
+            ),
           };
-          return { ...prev, products: [created, ...prev.products] };
-        },
-        { action: 'UPSERT_PRODUCT', entity: product.name, summary: `${product.name} (${product.price} F)` }
-      );
-      pushToast({ title: 'Catalog Updated', description: `${product.name} saved.`, tone: 'success' });
+        }
+        return {
+          ...prev,
+          products: [...prev.products, { ...product, id: `tmp-prod-${Date.now()}` }],
+        };
+      });
     },
-    [commitState, pushToast]
+    [dispatch],
   );
 
   const createEvent = useCallback(
     (name: string, venue: string, dateLabel: string, targetRevenue: number) => {
-      const id = `evt-${Date.now()}`;
-      commitState(
-        (prev) => {
-          const evt: EventRecord = {
-            id,
-            name,
-            venue,
-            dateLabel,
-            status: 'Active',
-            targetRevenue,
-          };
-          return { ...prev, events: [evt, ...prev.events], activeEventId: id };
-        },
-        { action: 'CREATE_EVENT', entity: name, summary: `Created event ${name}` }
+      const st = stateRef.current;
+      const tmpId = `tmp-evt-${Date.now()}`;
+      dispatch(
+        'createEvent',
+        { organizationId: st.activeOrganizationId, name, venue, dateLabel, targetRevenue },
+        `Create event ${name}`,
+        (prev) => ({
+          ...prev,
+          events: [
+            ...prev.events,
+            { id: tmpId, organizationName: prev.organizations.find((o) => o.id === prev.activeOrganizationId)?.name, name, venue, dateLabel, status: 'Draft' as const, targetRevenue },
+          ],
+          activeEventId: tmpId,
+        }),
       );
-      pushToast({ title: 'Event Created', description: `${name} is now the active workspace.`, tone: 'success' });
     },
-    [commitState, pushToast]
+    [dispatch],
   );
 
-  const getCurrentActor = useCallback((s: AveronState) => {
-    return s.team.find((m) => m.role === s.activeRole) || s.team[0];
-  }, []);
-
-  const appendAudit = (
-    prev: AveronState,
-    entry: Omit<AuditLogEntry, 'id' | 'createdAt'>
-  ): AuditLogEntry[] => {
-    const newEntry: AuditLogEntry = {
-      ...entry,
-      id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-      createdAt: new Date().toISOString(),
-    };
-    return [newEntry, ...prev.auditLogs].slice(0, 120);
-  };
-
-  const setDutyStatus = useCallback(
-    (status: DutyStatus) => {
-      commitState(
-        (prev) => {
-          const actor = getCurrentActor(prev);
-          if (!actor) return prev;
-          return {
-            ...prev,
-            team: prev.team.map((m) =>
-              m.id === actor.id
-                ? {
-                    ...m,
-                    dutyStatus: status,
-                    status: status === 'On Duty' ? 'Active' : 'On Break',
-                    lastActiveAt: new Date().toISOString(),
-                  }
-                : m
-            ),
-            auditLogs: appendAudit(prev, {
-              action: 'DUTY_STATUS_CHANGED',
-              actorId: actor.id,
-              actorName: actor.name,
-              actorRole: prev.activeRole,
-              entityType: 'profile',
-              entityId: actor.id,
-              summary: `${actor.name} switched duty status to ${status}.`,
-            }),
-          };
-        },
-        { action: 'DUTY_STATUS', entity: 'Staff', summary: `Duty status: ${status}` }
-      );
-      pushToast({
-        title: `Duty Status: ${status}`,
-        description: status === 'On Duty' ? 'You are now visible as active on the floor.' : 'Marked off duty / on break.',
-        tone: status === 'On Duty' ? 'success' : 'info',
+  const createOrganization = useCallback(
+    (name: string) => {
+      const actor = getActorMember();
+      void bootstrapOrganization({
+        organizationName: name,
+        ownerName: actor?.name ?? 'Owner',
+        ownerEmail: actor?.email ?? 'owner@averon.local',
       });
     },
-    [commitState, getCurrentActor, pushToast]
+    [bootstrapOrganization, getActorMember],
+  );
+
+  // ----- staff / tasks -----
+  const setDutyStatus = useCallback(
+    (status: DutyStatus) => {
+      const actor = getActorMember();
+      dispatch('setDutyStatus', { status }, `Duty ${status}`, (prev) => ({
+        ...prev,
+        team: prev.team.map((m) => (actor && m.id === actor.id ? { ...m, dutyStatus: status } : m)),
+      }));
+    },
+    [dispatch, getActorMember],
   );
 
   const updateStaffTaskStatus = useCallback(
     (taskId: string, status: TaskStatus) => {
-      const actor = getCurrentActor(state);
-      const targetTask = state.staffTasks.find((t) => t.id === taskId);
-      const check = canStaffModifyTask(state.activeRole, actor.id, targetTask);
-
-      if (!check.allowed) {
-        commitState((prev) => ({
-          ...prev,
-          auditLogs: appendAudit(prev, {
-            action: 'SECURITY_DENIED_TASK_UPDATE',
-            actorId: actor.id,
-            actorName: actor.name,
-            actorRole: prev.activeRole,
-            entityType: 'security',
-            entityId: taskId,
-            summary: check.reason || 'Unauthorized task update attempt blocked.',
-          }),
-        }));
-        pushToast({
-          title: 'Action Blocked',
-          description: check.reason || 'You are not authorized to update this task.',
-          tone: 'error',
-        });
-        return;
+      const st = stateRef.current;
+      const actor = getActorMember(st);
+      const task = st.staffTasks.find((t) => t.id === taskId);
+      if (actor && task) {
+        const check = canStaffModifyTask(actor.role, actor.id, task);
+        if (!check.allowed) {
+          toastError(check.reason ?? 'Not allowed.');
+          return;
+        }
       }
-
-      if (status === 'Cancelled' && state.activeRole === 'staff') {
-        pushToast({
-          title: 'Action Denied',
-          description: 'Only a Manager or Party Owner can cancel an assigned task.',
-          tone: 'error',
-        });
-        return;
-      }
-
-      commitState(
-        (prev) => {
+      dispatch('updateTaskStatus', { taskId, status }, `Task -> ${status}`, (prev) => ({
+        ...prev,
+        staffTasks: prev.staffTasks.map((t) => {
+          if (t.id !== taskId) return t;
           const nowIso = new Date().toISOString();
-          const current = prev.staffTasks.find((t) => t.id === taskId);
-          if (!current) return prev;
-
-          const nextApproval =
-            status === 'Completed'
-              ? current.requiresApproval
-                ? 'Pending Review'
-                : 'Not Required'
-              : current.approvalStatus;
-
-          const notif: AppNotification | null =
-            status === 'Completed'
-              ? {
-                  id: `ntf-${Date.now()}`,
-                  targetRoles: ['manager', 'owner'],
-                  title: current.requiresApproval
-                    ? `Task Awaiting Review: ${current.title}`
-                    : `Task Completed: ${current.title}`,
-                  message: `${actor.name} marked this ${current.category} task as Completed.`,
-                  category: 'task',
-                  severity: current.requiresApproval ? 'warning' : 'success',
-                  read: false,
-                  createdAt: nowIso,
-                  entityType: 'task',
-                  entityId: taskId,
-                  deepLinkTab: 'tasks',
-                }
-              : null;
-
           return {
-            ...prev,
-            staffTasks: prev.staffTasks.map((t) =>
-              t.id === taskId
-                ? {
-                    ...t,
-                    status,
-                    approvalStatus: nextApproval,
-                    startedAt: status === 'In Progress' ? t.startedAt || nowIso : t.startedAt,
-                    completedAt: status === 'Completed' ? nowIso : t.completedAt,
-                  }
-                : t
-            ),
-            notifications: notif ? [notif, ...prev.notifications] : prev.notifications,
-            auditLogs: appendAudit(prev, {
-              action: 'TASK_STATUS_UPDATED',
-              actorId: actor.id,
-              actorName: actor.name,
-              actorRole: prev.activeRole,
-              entityType: 'task',
-              entityId: taskId,
-              summary: `${actor.name} changed "${current.title}" to ${status}.`,
-            }),
+            ...t,
+            status,
+            startedAt: status === 'In Progress' ? t.startedAt ?? nowIso : t.startedAt,
+            completedAt: status === 'Completed' ? nowIso : t.completedAt,
+            approvalStatus:
+              status === 'Completed' && t.requiresApproval && actor?.role === 'staff' ? 'Pending Review' : t.approvalStatus,
           };
-        },
-        { action: 'UPDATE_TASK_STATUS', entity: taskId, summary: `Task status → ${status}` }
-      );
-
-      pushToast({
-        title: `Task Updated: ${status}`,
-        description:
-          status === 'Completed' && targetTask?.requiresApproval
-            ? 'Submitted for Manager/Owner completion review.'
-            : 'Progress synced with management.',
-        tone: 'success',
-      });
+        }),
+      }));
     },
-    [state, commitState, getCurrentActor, pushToast]
+    [dispatch, getActorMember, toastError],
   );
 
   const submitTaskReport = useCallback(
     (taskId: string, type: 'problem' | 'assistance', message: string) => {
-      const trimmed = message.trim();
-      if (!trimmed) return;
-      const actor = getCurrentActor(state);
-      const targetTask = state.staffTasks.find((t) => t.id === taskId);
-      const check = canStaffModifyTask(state.activeRole, actor.id, targetTask);
-
-      if (!check.allowed || !targetTask) {
-        pushToast({
-          title: 'Report Rejected',
-          description: check.reason || 'You can only submit reports on tasks assigned to you.',
-          tone: 'error',
-        });
-        return;
-      }
-
-      const report: TaskReport = {
-        id: `rep-${Date.now()}`,
-        taskId,
-        type,
-        message: trimmed,
-        reportedById: actor.id,
-        reportedByName: actor.name,
-        createdAt: new Date().toISOString(),
-      };
-
-      commitState(
-        (prev) => {
-          const linkedIssue: OperationalIssue = {
-            id: `iss-${Date.now()}`,
-            eventId: targetTask.eventId,
-            title:
-              type === 'problem'
-                ? `Task Problem: ${targetTask.title}`
-                : `Assistance Needed: ${targetTask.title}`,
-            description: trimmed,
-            category: type === 'problem' ? 'Operational Difficulty' : 'Assistance Request',
-            priority: targetTask.priority === 'Urgent' || type === 'problem' ? 'High' : 'Medium',
-            status: 'Open',
-            spaceId: targetTask.spaceId,
-            location: targetTask.location,
+      const actor = getActorMember();
+      dispatch('submitTaskReport', { taskId, type, message }, 'Task report', (prev) => ({
+        ...prev,
+        staffTasks: prev.staffTasks.map((t) =>
+          t.id === taskId
+            ? {
+                ...t,
+                reports: [
+                  ...t.reports,
+                  {
+                    id: `tmp-rep-${Date.now()}`,
+                    taskId,
+                    type,
+                    message,
+                    reportedById: actor?.id ?? '',
+                    reportedByName: actor?.name ?? 'Staff',
+                    createdAt: new Date().toISOString(),
+                  },
+                ],
+              }
+            : t,
+        ),
+        operationalIssues: [
+          {
+            id: `tmp-issue-${Date.now()}`,
+            eventId: prev.activeEventId,
+            title: `Task report: ${prev.staffTasks.find((t) => t.id === taskId)?.title ?? 'Task'}`,
+            description: message,
+            category: type === 'assistance' ? 'Assistance Request' : 'Operational Difficulty',
+            priority: prev.staffTasks.find((t) => t.id === taskId)?.priority ?? 'Medium',
             linkedTaskId: taskId,
-            reportedById: actor.id,
-            reportedByName: actor.name,
-            reportedByRole: prev.activeRole,
+            reportedById: actor?.id ?? '',
+            reportedByName: actor?.name ?? 'Staff',
+            reportedByRole: actor?.role ?? 'staff',
+            status: 'Open' as const,
             comments: [],
-            createdAt: report.createdAt,
-            updatedAt: report.createdAt,
-          };
-
-          return {
-            ...prev,
-            staffTasks: prev.staffTasks.map((t) =>
-              t.id === taskId ? { ...t, reports: [report, ...t.reports] } : t
-            ),
-            operationalIssues: [linkedIssue, ...prev.operationalIssues],
-            notifications: [
-              {
-                id: `ntf-${Date.now()}`,
-                targetRoles: ['manager', 'owner'],
-                title:
-                  type === 'problem'
-                    ? `Problem Reported: ${targetTask.title}`
-                    : `Assistance Requested: ${targetTask.title}`,
-                message: `${actor.name}: ${trimmed}`,
-                category: 'issue',
-                severity: type === 'problem' ? 'error' : 'warning',
-                read: false,
-                createdAt: report.createdAt,
-                entityType: 'issue',
-                entityId: linkedIssue.id,
-                deepLinkTab: 'issues',
-              },
-              ...prev.notifications,
-            ],
-            auditLogs: appendAudit(prev, {
-              action: type === 'problem' ? 'TASK_PROBLEM_REPORTED' : 'TASK_ASSISTANCE_REQUESTED',
-              actorId: actor.id,
-              actorName: actor.name,
-              actorRole: prev.activeRole,
-              entityType: 'task',
-              entityId: taskId,
-              summary: `${actor.name} submitted ${type} report on "${targetTask.title}".`,
-            }),
-          };
-        },
-        { action: 'TASK_REPORT', entity: taskId, summary: `${type}: ${trimmed}` }
-      );
-
-      pushToast({
-        title: type === 'problem' ? 'Problem Report Sent' : 'Assistance Requested',
-        description: 'Event Manager and Party Owner have been notified.',
-        tone: type === 'problem' ? 'warning' : 'info',
-      });
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+          ...prev.operationalIssues,
+        ],
+      }));
     },
-    [state, commitState, getCurrentActor, pushToast]
+    [dispatch, getActorMember],
   );
 
   const markAnnouncementRead = useCallback(
     (announcementId: string) => {
-      commitState((prev) => {
-        const actor = getCurrentActor(prev);
-        if (!actor) return prev;
-        return {
-          ...prev,
-          announcements: prev.announcements.map((a) =>
-            a.id === announcementId && !a.readByIds.includes(actor.id)
-              ? { ...a, readByIds: [...a.readByIds, actor.id] }
-              : a
-          ),
-        };
-      });
+      const actor = getActorMember();
+      dispatch('markAnnouncementRead', { announcementId }, 'Mark announcement read', (prev) => ({
+        ...prev,
+        announcements: prev.announcements.map((a) =>
+          a.id === announcementId && actor && !a.readByIds.includes(actor.id) ? { ...a, readByIds: [...a.readByIds, actor.id] } : a,
+        ),
+      }));
     },
-    [commitState, getCurrentActor]
+    [dispatch, getActorMember],
   );
 
   const markAllAnnouncementsRead = useCallback(() => {
-    commitState((prev) => {
-      const actor = getCurrentActor(prev);
-      if (!actor) return prev;
-      return {
-        ...prev,
-        announcements: prev.announcements.map((a) =>
-          a.eventId === prev.activeEventId && !a.readByIds.includes(actor.id)
-            ? { ...a, readByIds: [...a.readByIds, actor.id] }
-            : a
-        ),
-      };
-    });
-  }, [commitState, getCurrentActor]);
+    const actor = getActorMember();
+    dispatch('markAllAnnouncementsRead', { eventId: stateRef.current.activeEventId }, 'Mark all announcements read', (prev) => ({
+      ...prev,
+      announcements: prev.announcements.map((a) =>
+        actor && !a.readByIds.includes(actor.id) ? { ...a, readByIds: [...a.readByIds, actor.id] } : a,
+      ),
+    }));
+  }, [dispatch, getActorMember]);
 
   const updateStaffProfile = useCallback(
     (updates: { name?: string; phone?: string; avatarUrl?: string | null }) => {
-      commitState(
-        (prev) => {
-          const actor = getCurrentActor(prev);
-          if (!actor) return prev;
-          // Strict whitelist: Staff CANNOT modify role, permissions, email, event, or categories
-          const safeName = updates.name?.trim() || actor.name;
-          const safePhone = updates.phone !== undefined ? updates.phone.trim() : actor.phone;
-          const safeAvatar =
-            updates.avatarUrl === null ? undefined : updates.avatarUrl ?? actor.avatarUrl;
-          return {
-            ...prev,
-            team: prev.team.map((m) =>
-              m.id === actor.id
-                ? {
-                    ...m,
-                    name: safeName,
-                    phone: safePhone,
-                    avatarUrl: safeAvatar,
-                  }
-                : m
-            ),
-            auditLogs: appendAudit(prev, {
-              action: 'PROFILE_UPDATED',
-              actorId: actor.id,
-              actorName: safeName,
-              actorRole: prev.activeRole,
-              entityType: 'profile',
-              entityId: actor.id,
-              summary: `${safeName} updated permitted personal profile fields.`,
-            }),
-          };
-        },
-        { action: 'UPDATE_PROFILE', entity: 'StaffProfile', summary: 'Updated personal profile' }
-      );
-      pushToast({
-        title: 'Profile Updated',
-        description: 'Your personal contact details have been saved.',
-        tone: 'success',
-      });
+      const actor = getActorMember();
+      dispatch('updateMemberProfile', { memberId: actor?.id, ...updates }, 'Update profile', (prev) => ({
+        ...prev,
+        team: prev.team.map((m) =>
+          actor && m.id === actor.id
+            ? {
+                ...m,
+                name: updates.name ?? m.name,
+                phone: updates.phone ?? m.phone,
+                avatarUrl: updates.avatarUrl === null ? undefined : (updates.avatarUrl ?? m.avatarUrl),
+              }
+            : m,
+        ),
+      }));
     },
-    [commitState, getCurrentActor, pushToast]
+    [dispatch, getActorMember],
   );
+  const updateMemberProfile = updateStaffProfile;
 
   const updateStaffPreferences = useCallback(
     (prefs: Partial<StaffPreferences>) => {
-      if (prefs.language) persistLocale(prefs.language);
-      commitState((prev) => ({
+      if (prefs.language === 'en' || prefs.language === 'fr') setLocale(prefs.language);
+      dispatch('updatePreferences', { prefs: { staff: prefs } }, 'Update preferences', (prev) => ({
         ...prev,
-        staffPreferences: { ...prev.staffPreferences, ...prefs },
-        rolePreferences: prefs.language
-          ? {
-              owner: { ...prev.rolePreferences.owner, language: prefs.language },
-              manager: { ...prev.rolePreferences.manager, language: prefs.language },
-              cashier: { ...prev.rolePreferences.cashier, language: prefs.language },
-              bartender: { ...prev.rolePreferences.bartender, language: prefs.language },
-              staff: { ...prev.rolePreferences.staff, language: prefs.language },
-            }
-          : prev.rolePreferences,
+        staffPreferences: { ...prev.staffPreferences, ...prefs, language: prefs.language ?? prev.staffPreferences.language },
       }));
     },
-    [commitState]
+    [dispatch],
   );
 
-  // Management-Only Actions (strictly rejected for Staff)
-  const createStaffTask = useCallback(
-    (input: {
-      title: string;
-      description: string;
-      category: TaskCategory;
-      priority: TaskPriority;
-      assignedToIds: string[];
-      startDate?: string;
-      deadline: string;
-      instructions?: string;
-      location?: string;
-      spaceId?: string;
-      attachmentUrl?: string;
-      requiresApproval?: boolean;
-    }): boolean => {
-      if (!hasPermission(state.activeRole, 'tasks:create')) {
-        const actor = getCurrentActor(state);
-        commitState((prev) => ({
-          ...prev,
-          auditLogs: appendAudit(prev, {
-            action: 'SECURITY_DENIED_TASK_CREATE',
-            actorId: actor.id,
-            actorName: actor.name,
-            actorRole: prev.activeRole,
-            entityType: 'security',
-            entityId: 'staffTasks',
-            summary: 'Unauthorized attempt to create a task blocked by RBAC.',
-          }),
-        }));
-        pushToast({
-          title: 'Permission Denied',
-          description: 'Only Party Owners and Managers can create and assign tasks.',
-          tone: 'error',
-        });
+  const createStaffTask: AveronContextValue['createStaffTask'] = useCallback(
+    (input) => {
+      const actor = getActorMember();
+      if (!actor || !hasPermission(actor.role, 'tasks:create', stateRef.current.managerDelegation)) {
+        toastError('Only owners and managers can create tasks.');
         return false;
       }
-
-      commitState(
-        (prev) => {
-          const actor = getCurrentActor(prev);
-          const nowIso = new Date().toISOString();
-          const newTask: StaffTask = {
-            id: `tsk-${Date.now()}`,
+      dispatch('createStaffTask', { eventId: stateRef.current.activeEventId, ...input }, `Task: ${input.title}`, (prev) => ({
+        ...prev,
+        staffTasks: [
+          {
+            id: `tmp-task-${Date.now()}`,
             eventId: prev.activeEventId,
-            title: input.title.trim(),
-            description: input.description.trim(),
+            title: input.title,
+            description: input.description,
             category: input.category,
             priority: input.priority,
             assignedById: actor.id,
             assignedByName: actor.name,
-            assignedByRole: prev.activeRole === 'owner' ? 'owner' : 'manager',
+            assignedByRole: actor.role === 'owner' ? 'owner' : 'manager',
             assignedToIds: input.assignedToIds,
-            assignedAt: nowIso,
-            startDate: input.startDate || nowIso,
-            deadline: input.deadline,
+            assignedAt: new Date().toISOString(),
             status: 'Pending',
-            instructions: input.instructions?.trim(),
-            location: input.location?.trim(),
+            startDate: input.startDate,
+            deadline: input.deadline,
+            instructions: input.instructions,
+            location: input.location,
             spaceId: input.spaceId,
             attachmentUrl: input.attachmentUrl,
             requiresApproval: Boolean(input.requiresApproval),
             approvalStatus: 'Not Required',
             reports: [],
             comments: [],
-          };
-          return {
-            ...prev,
-            staffTasks: [newTask, ...prev.staffTasks],
-            notifications: [
-              {
-                id: `ntf-${Date.now()}`,
-                targetRoles: ['staff'],
-                targetMemberIds: input.assignedToIds,
-                title: `New Assignment: ${newTask.title}`,
-                message: `${actor.name} assigned a ${newTask.priority} ${newTask.category} task.`,
-                category: 'task',
-                severity: newTask.priority === 'Urgent' ? 'error' : 'info',
-                read: false,
-                createdAt: nowIso,
-                entityType: 'task',
-                entityId: newTask.id,
-                deepLinkTab: 'tasks',
-              },
-              ...prev.notifications,
-            ],
-            auditLogs: appendAudit(prev, {
-              action: 'TASK_CREATED',
-              actorId: actor.id,
-              actorName: actor.name,
-              actorRole: prev.activeRole,
-              entityType: 'task',
-              entityId: newTask.id,
-              summary: `Created & assigned "${newTask.title}" (${newTask.category}).`,
-            }),
-          };
-        },
-        { action: 'CREATE_TASK', entity: input.title, summary: `Assigned ${input.category} task` }
-      );
-      pushToast({
-        title: 'Task Created & Assigned',
-        description: 'Assigned staff members have been notified with a direct link.',
-        tone: 'success',
-      });
+          } satisfies StaffTask,
+          ...prev.staffTasks,
+        ],
+      }));
       return true;
     },
-    [state, commitState, getCurrentActor, pushToast]
+    [dispatch, getActorMember, toastError],
   );
 
-  const updateStaffTask = useCallback(
-    (
-      taskId: string,
-      updates: Partial<
-        Pick<
-          StaffTask,
-          | 'title'
-          | 'description'
-          | 'category'
-          | 'priority'
-          | 'assignedToIds'
-          | 'startDate'
-          | 'deadline'
-          | 'instructions'
-          | 'location'
-          | 'spaceId'
-          | 'attachmentUrl'
-          | 'requiresApproval'
-          | 'status'
-        >
-      >
-    ): boolean => {
-      if (!hasPermission(state.activeRole, 'tasks:edit')) {
-        pushToast({
-          title: 'Permission Denied',
-          description: 'Only management can edit or reassign tasks.',
-          tone: 'error',
-        });
+  const updateStaffTask: AveronContextValue['updateStaffTask'] = useCallback(
+    (taskId, updates) => {
+      const actor = getActorMember();
+      if (!actor || !hasPermission(actor.role, 'tasks:edit', stateRef.current.managerDelegation)) {
+        toastError('Only owners and managers can edit tasks.');
         return false;
       }
-      commitState(
-        (prev) => {
-          const actor = getCurrentActor(prev);
-          const existing = prev.staffTasks.find((t) => t.id === taskId);
-          if (!existing) return prev;
-          const nowIso = new Date().toISOString();
-          const deadlineChanged = updates.deadline && updates.deadline !== existing.deadline;
-          const reassigned =
-            updates.assignedToIds &&
-            updates.assignedToIds.join(',') !== existing.assignedToIds.join(',');
-          const recipientIds = updates.assignedToIds || existing.assignedToIds;
-
-          const notif: AppNotification = {
-            id: `ntf-${Date.now()}`,
-            targetRoles: ['staff'],
-            targetMemberIds: recipientIds,
-            title: reassigned
-              ? `Task Reassigned: ${updates.title || existing.title}`
-              : deadlineChanged
-                ? `Task Deadline Updated: ${updates.title || existing.title}`
-                : updates.status === 'Cancelled'
-                  ? `Task Cancelled: ${existing.title}`
-                  : `Task Updated: ${updates.title || existing.title}`,
-            message: `${actor.name} updated this task assignment.`,
-            category: 'task',
-            severity: updates.status === 'Cancelled' ? 'warning' : 'info',
-            read: false,
-            createdAt: nowIso,
-            entityType: 'task',
-            entityId: taskId,
-            deepLinkTab: 'tasks',
-          };
-
-          return {
-            ...prev,
-            staffTasks: prev.staffTasks.map((t) => (t.id === taskId ? { ...t, ...updates } : t)),
-            notifications: [notif, ...prev.notifications],
-            auditLogs: appendAudit(prev, {
-              action: 'TASK_UPDATED',
-              actorId: actor.id,
-              actorName: actor.name,
-              actorRole: prev.activeRole,
-              entityType: 'task',
-              entityId: taskId,
-              summary: `${actor.name} updated "${existing.title}".`,
-            }),
-          };
-        },
-        { action: 'UPDATE_TASK', entity: taskId, summary: 'Updated task assignment' }
-      );
-      pushToast({ title: 'Task Updated', description: 'Changes synced with assigned team.', tone: 'success' });
+      dispatch('updateStaffTask', { taskId, updates }, 'Update task', (prev) => ({
+        ...prev,
+        staffTasks: prev.staffTasks.map((t) => (t.id === taskId ? { ...t, ...updates } : t)),
+      }));
       return true;
     },
-    [state.activeRole, commitState, getCurrentActor, pushToast]
+    [dispatch, getActorMember, toastError],
   );
 
   const addTaskComment = useCallback(
     (taskId: string, body: string) => {
-      const trimmed = body.trim();
-      if (!trimmed) return;
-      commitState(
-        (prev) => {
-          const actor = getCurrentActor(prev);
-          const task = prev.staffTasks.find((t) => t.id === taskId);
-          if (!task) return prev;
-          const nowIso = new Date().toISOString();
-          const comment: TaskComment = {
-            id: `tcm-${Date.now()}`,
-            taskId,
-            authorId: actor.id,
-            authorName: actor.name,
-            authorRole: prev.activeRole,
-            body: trimmed,
-            createdAt: nowIso,
-          };
-          const notifyRoles: Role[] =
-            prev.activeRole === 'staff' ? ['manager', 'owner'] : ['staff'];
-          return {
-            ...prev,
-            staffTasks: prev.staffTasks.map((t) =>
-              t.id === taskId ? { ...t, comments: [...(t.comments || []), comment] } : t
-            ),
-            notifications: [
-              {
-                id: `ntf-${Date.now()}`,
-                targetRoles: notifyRoles,
-                targetMemberIds: prev.activeRole === 'staff' ? undefined : task.assignedToIds,
-                title: `New Comment on: ${task.title}`,
-                message: `${actor.name}: ${trimmed}`,
-                category: 'task',
-                severity: 'info',
-                read: false,
-                createdAt: nowIso,
-                entityType: 'task',
-                entityId: taskId,
-                deepLinkTab: 'tasks',
-              },
-              ...prev.notifications,
-            ],
-          };
-        },
-        { action: 'TASK_COMMENT', entity: taskId, summary: 'Added comment to task' }
-      );
+      const actor = getActorMember();
+      dispatch('addTaskComment', { taskId, body }, 'Task comment', (prev) => ({
+        ...prev,
+        staffTasks: prev.staffTasks.map((t) =>
+          t.id === taskId
+            ? {
+                ...t,
+                comments: [
+                  ...(t.comments ?? []),
+                  {
+                    id: `tmp-cmt-${Date.now()}`,
+                    taskId,
+                    authorId: actor?.id ?? '',
+                    authorName: actor?.name ?? 'Staff',
+                    authorRole: actor?.role ?? 'staff',
+                    body,
+                    createdAt: new Date().toISOString(),
+                  },
+                ],
+              }
+            : t,
+        ),
+      }));
     },
-    [commitState, getCurrentActor]
+    [dispatch, getActorMember],
   );
 
   const deleteStaffTask = useCallback(
-    (taskId: string): boolean => {
-      if (!hasPermission(state.activeRole, 'tasks:delete')) {
-        pushToast({
-          title: 'Permission Denied',
-          description: 'Staff members cannot delete operational tasks.',
-          tone: 'error',
-        });
+    (taskId: string) => {
+      const actor = getActorMember();
+      if (!actor || !hasPermission(actor.role, 'tasks:delete', stateRef.current.managerDelegation)) {
+        toastError('Only owners and managers can delete tasks.');
         return false;
       }
-      commitState((prev) => {
-        const actor = getCurrentActor(prev);
-        return {
-          ...prev,
-          staffTasks: prev.staffTasks.filter((t) => t.id !== taskId),
-          auditLogs: appendAudit(prev, {
-            action: 'TASK_DELETED',
-            actorId: actor.id,
-            actorName: actor.name,
-            actorRole: prev.activeRole,
-            entityType: 'task',
-            entityId: taskId,
-            summary: `Deleted task ${taskId}.`,
-          }),
-        };
-      });
+      dispatch('deleteStaffTask', { taskId }, 'Delete task', (prev) => ({
+        ...prev,
+        staffTasks: prev.staffTasks.filter((t) => t.id !== taskId),
+      }));
       return true;
     },
-    [state.activeRole, commitState, getCurrentActor, pushToast]
+    [dispatch, getActorMember, toastError],
   );
 
   const reviewStaffTaskApproval = useCallback(
-    (taskId: string, decision: 'Approved' | 'Changes Requested'): boolean => {
-      if (!hasPermission(state.activeRole, 'tasks:approve_completion')) {
-        pushToast({
-          title: 'Permission Denied',
-          description: 'Only management can approve or reopen completed tasks.',
-          tone: 'error',
-        });
+    (taskId: string, decision: 'Approved' | 'Changes Requested') => {
+      const actor = getActorMember();
+      if (!actor || !hasPermission(actor.role, 'tasks:approve_completion', stateRef.current.managerDelegation)) {
+        toastError('Only owners and managers can review task approvals.');
         return false;
       }
-      commitState((prev) => {
-        const actor = getCurrentActor(prev);
-        const target = prev.staffTasks.find((t) => t.id === taskId);
-        const nowIso = new Date().toISOString();
-        return {
-          ...prev,
-          staffTasks: prev.staffTasks.map((t) =>
-            t.id === taskId
-              ? {
-                  ...t,
-                  approvalStatus: decision,
-                  status: decision === 'Changes Requested' ? 'In Progress' : t.status,
-                }
-              : t
-          ),
-          notifications: target
-            ? [
-                {
-                  id: `ntf-${Date.now()}`,
-                  targetRoles: ['staff'],
-                  targetMemberIds: target.assignedToIds,
-                  title:
-                    decision === 'Approved'
-                      ? `Task Approved: ${target.title}`
-                      : `Changes Requested: ${target.title}`,
-                  message:
-                    decision === 'Approved'
-                      ? `${actor.name} approved your completed task.`
-                      : `${actor.name} reopened this task and requested corrections.`,
-                  category: 'task',
-                  severity: decision === 'Approved' ? 'success' : 'warning',
-                  read: false,
-                  createdAt: nowIso,
-                  entityType: 'task',
-                  entityId: taskId,
-                  deepLinkTab: 'tasks',
-                },
-                ...prev.notifications,
-              ]
-            : prev.notifications,
-          auditLogs: appendAudit(prev, {
-            action: 'TASK_APPROVAL_REVIEWED',
-            actorId: actor.id,
-            actorName: actor.name,
-            actorRole: prev.activeRole,
-            entityType: 'task',
-            entityId: taskId,
-            summary: `Marked task ${taskId} as ${decision}.`,
-          }),
-        };
-      });
-      pushToast({
-        title: decision === 'Approved' ? 'Completion Approved' : 'Corrections Requested',
-        description: 'Assigned staff member has been notified.',
-        tone: decision === 'Approved' ? 'success' : 'warning',
-      });
+      dispatch('reviewTaskApproval', { taskId, decision }, `Task ${decision.toLowerCase()}`, (prev) => ({
+        ...prev,
+        staffTasks: prev.staffTasks.map((t) =>
+          t.id === taskId
+            ? {
+                ...t,
+                approvalStatus: decision,
+                status: decision === 'Approved' ? 'Completed' : 'In Progress',
+                completedAt: decision === 'Approved' ? new Date().toISOString() : t.completedAt,
+              }
+            : t,
+        ),
+      }));
       return true;
     },
-    [state.activeRole, commitState, getCurrentActor, pushToast]
+    [dispatch, getActorMember, toastError],
   );
 
-  const publishAnnouncement = useCallback(
-    (title: string, body: string, type: AnnouncementType, targetRoles?: Role[]): boolean => {
-      if (!hasPermission(state.activeRole, 'announcements:publish')) {
-        pushToast({
-          title: 'Permission Denied',
-          description: 'Staff members cannot publish event announcements.',
-          tone: 'error',
-        });
+  const publishAnnouncement: AveronContextValue['publishAnnouncement'] = useCallback(
+    (title, body, type, targetRoles) => {
+      const actor = getActorMember();
+      if (!actor || !hasPermission(actor.role, 'announcements:publish', stateRef.current.managerDelegation)) {
+        toastError('Only owners and managers can publish announcements.');
         return false;
       }
-      commitState((prev) => {
-        const actor = getCurrentActor(prev);
-        const nowIso = new Date().toISOString();
-        const ann: EventAnnouncement = {
-          id: `ann-${Date.now()}`,
-          eventId: prev.activeEventId,
-          title: title.trim(),
-          body: body.trim(),
-          type,
-          targetRoles: targetRoles && targetRoles.length > 0 ? targetRoles : ['staff', 'cashier', 'bartender', 'manager', 'owner'],
-          publishedByName: actor.name,
-          publishedByRole: prev.activeRole === 'owner' ? 'owner' : 'manager',
-          createdAt: nowIso,
-          readByIds: [actor.id],
-        };
-        return {
+      dispatch(
+        'publishAnnouncement',
+        { eventId: stateRef.current.activeEventId, title, body, type, targetRoles },
+        'Publish announcement',
+        (prev) => ({
           ...prev,
-          announcements: [ann, ...prev.announcements],
-          notifications: [
+          announcements: [
             {
-              id: `ntf-${Date.now()}`,
-              targetRoles: ann.targetRoles || ['staff', 'cashier', 'bartender', 'manager'],
-              title: `${type === 'Urgent' ? 'URGENT: ' : ''}${ann.title}`,
-              message: `${actor.name} published an event announcement.`,
-              category: 'announcement',
-              severity: type === 'Urgent' ? 'error' : type === 'Schedule Change' ? 'warning' : 'info',
-              read: false,
-              createdAt: nowIso,
-              entityType: 'announcement',
-              entityId: ann.id,
-              deepLinkTab: 'announcements',
+              id: `tmp-ann-${Date.now()}`,
+              eventId: prev.activeEventId,
+              title,
+              body,
+              type,
+              targetRoles,
+              publishedByName: actor.name,
+              publishedByRole: actor.role === 'owner' ? 'owner' : 'manager',
+              createdAt: new Date().toISOString(),
+              readByIds: [],
             },
-            ...prev.notifications,
+            ...prev.announcements,
           ],
-          auditLogs: appendAudit(prev, {
-            action: 'ANNOUNCEMENT_PUBLISHED',
-            actorId: actor.id,
-            actorName: actor.name,
-            actorRole: prev.activeRole,
-            entityType: 'announcement',
-            entityId: ann.id,
-            summary: `Published ${type} announcement: "${ann.title}".`,
-          }),
-        };
-      });
-      pushToast({
-        title: 'Announcement Published',
-        description: 'Sent to the selected event team in real time.',
-        tone: 'success',
-      });
+        }),
+      );
       return true;
     },
-    [state.activeRole, commitState, getCurrentActor, pushToast]
+    [dispatch, getActorMember, toastError],
   );
 
   const updateStaffAssignments = useCallback(
-    (memberId: string, categories: StaffAssignmentCategory[]): boolean => {
-      if (!hasPermission(state.activeRole, 'staff_management:manage')) {
-        pushToast({
-          title: 'Permission Denied',
-          description: 'Only management can change staff assignment categories.',
-          tone: 'error',
-        });
+    (memberId: string, categories: StaffAssignmentCategory[]) => {
+      const actor = getActorMember();
+      if (!actor || !hasPermission(actor.role, 'staff_management:manage', stateRef.current.managerDelegation)) {
+        toastError('Only owners and managers can manage staff assignments.');
         return false;
       }
-      commitState((prev) => {
-        const actor = getCurrentActor(prev);
-        return {
+      dispatch(
+        'updateStaffAssignments',
+        { eventId: stateRef.current.activeEventId, memberId, categories },
+        'Update staff categories',
+        (prev) => ({
           ...prev,
-          team: prev.team.map((m) =>
-            m.id === memberId ? { ...m, staffCategories: categories } : m
-          ),
-          auditLogs: appendAudit(prev, {
-            action: 'ASSIGNMENT_UPDATED',
-            actorId: actor.id,
-            actorName: actor.name,
-            actorRole: prev.activeRole,
-            entityType: 'assignment',
-            entityId: memberId,
-            summary: `Updated assignment categories to ${categories.join(', ')}.`,
-          }),
-        };
-      });
-      pushToast({
-        title: 'Assignments Updated',
-        description: `Categories set to ${categories.join(', ')}.`,
-        tone: 'success',
-      });
+          team: prev.team.map((m) => (m.id === memberId ? { ...m, staffCategories: categories } : m)),
+        }),
+      );
       return true;
     },
-    [state.activeRole, commitState, getCurrentActor, pushToast]
+    [dispatch, getActorMember, toastError],
   );
 
-  /* --- Venue Spaces & Interactive Layout Actions --- */
-  const upsertEventSpace = useCallback(
-    (space: Omit<EventSpace, 'id' | 'eventId' | 'updatedAt'> & { id?: string }): boolean => {
-      if (!hasPermission(state.activeRole, 'spaces:manage', state.managerDelegation)) {
-        pushToast({
-          title: 'Owner Permission Required',
-          description: 'Only the Party Owner (or delegated Manager) can edit event spaces.',
-          tone: 'error',
-        });
+  // ----- spaces -----
+  const upsertEventSpace: AveronContextValue['upsertEventSpace'] = useCallback(
+    (space) => {
+      const actor = getActorMember();
+      if (!actor || !hasPermission(actor.role, 'spaces:manage', stateRef.current.managerDelegation)) {
+        toastError('Not allowed to manage spaces.');
         return false;
       }
-      commitState(
-        (prev) => {
-          const actor = getCurrentActor(prev);
-          const nowIso = new Date().toISOString();
-          const id = space.id || `spc-${Date.now()}`;
-          const nextSpace: EventSpace = {
-            ...space,
-            id,
-            eventId: prev.activeEventId,
-            mapX: space.mapX ?? 50,
-            mapY: space.mapY ?? 50,
-            updatedAt: nowIso,
-          };
-          const exists = prev.eventSpaces.some((s) => s.id === id);
-          const nextSpaces = exists
-            ? prev.eventSpaces.map((s) => (s.id === id ? nextSpace : s))
-            : [...prev.eventSpaces, nextSpace];
-
+      dispatch('upsertEventSpace', { eventId: stateRef.current.activeEventId, ...space }, 'Save space', (prev) => {
+        if (space.id) {
           return {
             ...prev,
-            eventSpaces: nextSpaces,
-            notifications: [
-              {
-                id: `ntf-${Date.now()}`,
-                targetRoles: ['staff', 'manager', 'cashier', 'bartender'],
-                title: exists ? `Venue Space Updated: ${nextSpace.name}` : `New Event Space: ${nextSpace.name}`,
-                message: `${actor.name} updated instructions for ${nextSpace.name}.`,
-                category: 'venue',
-                severity: 'info',
-                read: false,
-                createdAt: nowIso,
-                entityType: 'space',
-                entityId: id,
-                deepLinkTab: prev.activeRole === 'staff' ? 'event_info' : 'spaces',
-              },
-              ...prev.notifications,
-            ],
-            auditLogs: appendAudit(prev, {
-              action: exists ? 'SPACE_UPDATED' : 'SPACE_CREATED',
-              actorId: actor.id,
-              actorName: actor.name,
-              actorRole: prev.activeRole,
-              entityType: 'space',
-              entityId: id,
-              summary: `${actor.name} ${exists ? 'updated' : 'created'} space "${nextSpace.name}".`,
-            }),
+            eventSpaces: prev.eventSpaces.map((sp) => (sp.id === space.id ? { ...sp, ...space, updatedAt: new Date().toISOString() } : sp)),
           };
-        },
-        { action: 'UPSERT_SPACE', entity: space.name, summary: `Saved venue space ${space.name}` }
-      );
-      pushToast({
-        title: space.id ? 'Space Updated' : 'Space Created',
-        description: 'Venue layout and team notifications updated.',
-        tone: 'success',
+        }
+        return {
+          ...prev,
+          eventSpaces: [
+            ...prev.eventSpaces,
+            { ...space, id: `tmp-space-${Date.now()}`, eventId: prev.activeEventId, updatedAt: new Date().toISOString() },
+          ],
+        };
       });
       return true;
     },
-    [state.activeRole, state.managerDelegation, commitState, getCurrentActor, pushToast]
+    [dispatch, getActorMember, toastError],
   );
 
   const deleteEventSpace = useCallback(
-    (spaceId: string): boolean => {
-      if (!hasPermission(state.activeRole, 'spaces:manage', state.managerDelegation)) {
-        pushToast({ title: 'Permission Denied', description: 'Only the Owner can remove spaces.', tone: 'error' });
+    (spaceId: string) => {
+      const actor = getActorMember();
+      if (!actor || !hasPermission(actor.role, 'spaces:manage', stateRef.current.managerDelegation)) {
+        toastError('Not allowed to manage spaces.');
         return false;
       }
-      commitState((prev) => ({
+      dispatch('deleteEventSpace', { spaceId }, 'Delete space', (prev) => ({
         ...prev,
-        eventSpaces: prev.eventSpaces.filter((s) => s.id !== spaceId),
-        spaceConnections: prev.spaceConnections.filter(
-          (c) => c.fromSpaceId !== spaceId && c.toSpaceId !== spaceId
-        ),
+        eventSpaces: prev.eventSpaces.filter((sp) => sp.id !== spaceId),
       }));
-      pushToast({ title: 'Space Removed', description: 'Deleted space and its route connections.', tone: 'info' });
       return true;
     },
-    [state.activeRole, state.managerDelegation, commitState, pushToast]
+    [dispatch, getActorMember, toastError],
   );
 
   const setEventFloorPlan = useCallback(
-    (imageUrl: string | undefined): boolean => {
-      if (!hasPermission(state.activeRole, 'spaces:manage', state.managerDelegation)) {
-        pushToast({ title: 'Permission Denied', description: 'Only the Owner can upload the floor plan.', tone: 'error' });
+    (imageUrl: string | undefined) => {
+      const actor = getActorMember();
+      if (!actor || !hasPermission(actor.role, 'spaces:manage', stateRef.current.managerDelegation)) {
+        toastError('Not allowed to manage spaces.');
         return false;
       }
-      commitState((prev) => ({
+      dispatch('setEventFloorPlan', { eventId: stateRef.current.activeEventId, imageUrl }, 'Set floor plan', (prev) => ({
         ...prev,
-        events: prev.events.map((e) =>
-          e.id === prev.activeEventId ? { ...e, floorPlanImageUrl: imageUrl } : e
-        ),
+        events: prev.events.map((e) => (e.id === prev.activeEventId ? { ...e, floorPlanImageUrl: imageUrl } : e)),
       }));
-      pushToast({
-        title: imageUrl ? 'Floor Plan Uploaded' : 'Floor Plan Cleared',
-        description: 'Interactive zone markers remain mapped to the venue layout.',
-        tone: 'success',
-      });
       return true;
     },
-    [state.activeRole, state.managerDelegation, commitState, pushToast]
+    [dispatch, getActorMember, toastError],
   );
 
   const updateSpacePosition = useCallback(
-    (spaceId: string, mapX: number, mapY: number): boolean => {
-      if (!hasPermission(state.activeRole, 'spaces:manage', state.managerDelegation)) return false;
-      const clampedX = Math.max(4, Math.min(96, mapX));
-      const clampedY = Math.max(4, Math.min(96, mapY));
-      commitState((prev) => ({
+    (spaceId: string, mapX: number, mapY: number) => {
+      dispatch('updateSpacePosition', { spaceId, mapX, mapY }, 'Move space', (prev) => ({
         ...prev,
-        eventSpaces: prev.eventSpaces.map((s) =>
-          s.id === spaceId ? { ...s, mapX: clampedX, mapY: clampedY } : s
-        ),
+        eventSpaces: prev.eventSpaces.map((sp) => (sp.id === spaceId ? { ...sp, mapX, mapY } : sp)),
       }));
       return true;
     },
-    [state.activeRole, state.managerDelegation, commitState]
+    [dispatch],
   );
 
-  const addSpaceConnection = useCallback(
-    (fromSpaceId: string, toSpaceId: string, routeType: SpaceRouteType, label?: string): boolean => {
-      if (!hasPermission(state.activeRole, 'spaces:manage', state.managerDelegation)) return false;
-      if (fromSpaceId === toSpaceId) return false;
-      commitState((prev) => {
-        const conn: SpaceConnection = {
-          id: `con-${Date.now()}`,
-          eventId: prev.activeEventId,
-          fromSpaceId,
-          toSpaceId,
-          routeType,
-          label: label?.trim(),
-        };
-        return { ...prev, spaceConnections: [...prev.spaceConnections, conn] };
-      });
-      pushToast({ title: 'Route Connected', description: 'Added movement path to venue layout.', tone: 'success' });
+  const addSpaceConnection: AveronContextValue['addSpaceConnection'] = useCallback(
+    (fromSpaceId, toSpaceId, routeType, label) => {
+      dispatch(
+        'addSpaceConnection',
+        { eventId: stateRef.current.activeEventId, fromSpaceId, toSpaceId, routeType, label },
+        'Add space connection',
+        (prev) => ({
+          ...prev,
+          spaceConnections: [
+            ...prev.spaceConnections,
+            { id: `tmp-conn-${Date.now()}`, eventId: prev.activeEventId, fromSpaceId, toSpaceId, routeType, label } satisfies SpaceConnection,
+          ],
+        }),
+      );
       return true;
     },
-    [state.activeRole, state.managerDelegation, commitState, pushToast]
+    [dispatch],
   );
 
   const deleteSpaceConnection = useCallback(
-    (connectionId: string): boolean => {
-      if (!hasPermission(state.activeRole, 'spaces:manage', state.managerDelegation)) return false;
-      commitState((prev) => ({
+    (connectionId: string) => {
+      dispatch('deleteSpaceConnection', { connectionId }, 'Delete space connection', (prev) => ({
         ...prev,
         spaceConnections: prev.spaceConnections.filter((c) => c.id !== connectionId),
       }));
       return true;
     },
-    [state.activeRole, state.managerDelegation, commitState]
+    [dispatch],
   );
 
-  const assignStaffToSpace = useCallback(
-    (spaceId: string, staffIds: string[], responsibleManagerId?: string): boolean => {
-      if (!hasPermission(state.activeRole, 'spaces:assign', state.managerDelegation)) {
-        pushToast({
-          title: 'Permission Required',
-          description: 'Space assignment permission is restricted by the Party Owner.',
-          tone: 'error',
-        });
+  const assignStaffToSpace: AveronContextValue['assignStaffToSpace'] = useCallback(
+    (spaceId, staffIds, responsibleManagerId) => {
+      const actor = getActorMember();
+      if (!actor || !hasPermission(actor.role, 'spaces:assign', stateRef.current.managerDelegation)) {
+        toastError('Not allowed to assign staff to spaces.');
         return false;
       }
-      commitState((prev) => {
-        const actor = getCurrentActor(prev);
-        const space = prev.eventSpaces.find((s) => s.id === spaceId);
-        if (!space) return prev;
-        const nowIso = new Date().toISOString();
-        const newlyAdded = staffIds.filter((id) => !space.assignedStaffIds.includes(id));
-        return {
-          ...prev,
-          eventSpaces: prev.eventSpaces.map((s) =>
-            s.id === spaceId
-              ? {
-                  ...s,
-                  assignedStaffIds: staffIds,
-                  responsibleManagerId: responsibleManagerId ?? s.responsibleManagerId,
-                  updatedAt: nowIso,
-                }
-              : s
-          ),
-          notifications:
-            newlyAdded.length > 0
-              ? [
-                  {
-                    id: `ntf-${Date.now()}`,
-                    targetRoles: ['staff', 'cashier', 'bartender'],
-                    targetMemberIds: newlyAdded,
-                    title: `Working Area Assigned: ${space.name}`,
-                    message: `${actor.name} assigned you to ${space.name} (${space.location}).`,
-                    category: 'venue',
-                    severity: 'info',
-                    read: false,
-                    createdAt: nowIso,
-                    entityType: 'space',
-                    entityId: spaceId,
-                    deepLinkTab: 'event_info',
-                  },
-                  ...prev.notifications,
-                ]
-              : prev.notifications,
-          auditLogs: appendAudit(prev, {
-            action: 'SPACE_ASSIGNMENT_UPDATED',
-            actorId: actor.id,
-            actorName: actor.name,
-            actorRole: prev.activeRole,
-            entityType: 'space',
-            entityId: spaceId,
-            summary: `Updated team assignment for "${space.name}" (${staffIds.length} members).`,
-          }),
-        };
-      });
-      pushToast({ title: 'Space Assignment Saved', description: 'Assigned members notified.', tone: 'success' });
+      dispatch('assignStaffToSpace', { spaceId, staffIds, responsibleManagerId }, 'Assign staff to space', (prev) => ({
+        ...prev,
+        eventSpaces: prev.eventSpaces.map((sp) =>
+          sp.id === spaceId ? { ...sp, assignedStaffIds: staffIds, responsibleManagerId: responsibleManagerId ?? sp.responsibleManagerId } : sp,
+        ),
+      }));
       return true;
     },
-    [state.activeRole, state.managerDelegation, commitState, getCurrentActor, pushToast]
+    [dispatch, getActorMember, toastError],
   );
 
   const updateManagerDelegation = useCallback(
-    (updates: Partial<ManagerDelegatedPermissions>): boolean => {
-      if (!hasPermission(state.activeRole, 'delegation:manage')) {
-        pushToast({
-          title: 'Owner Only',
-          description: 'Only the Party Owner can change delegated management permissions.',
-          tone: 'error',
-        });
+    (updates: Partial<ManagerDelegatedPermissions>) => {
+      const st = stateRef.current;
+      const actor = getActorMember(st);
+      if (!actor || actor.role !== 'owner') {
+        toastError('Only the owner can manage delegations.');
         return false;
       }
-      commitState((prev) => ({
-        ...prev,
-        managerDelegation: { ...prev.managerDelegation, ...updates },
-      }));
-      pushToast({
-        title: 'Delegated Permissions Updated',
-        description: 'Event Manager operational privileges saved.',
-        tone: 'success',
-      });
+      const manager = st.team.find((m) => m.role === 'manager');
+      if (!manager) return false;
+      dispatch(
+        'updateManagerDelegation',
+        { eventId: st.activeEventId, memberId: manager.id, ...updates },
+        'Update delegation',
+        (prev) => ({ ...prev, managerDelegation: { ...prev.managerDelegation, ...updates } }),
+      );
       return true;
     },
-    [state.activeRole, commitState, pushToast]
+    [dispatch, getActorMember, toastError],
   );
 
-  /* --- Operational Issues Actions --- */
-  const createOperationalIssue = useCallback(
-    (input: {
-      title: string;
-      description: string;
-      category: IssueCategory;
-      priority: TaskPriority;
-      spaceId?: string;
-      location?: string;
-      linkedTaskId?: string;
-    }) => {
-      commitState(
-        (prev) => {
-          const actor = getCurrentActor(prev);
-          const nowIso = new Date().toISOString();
-          const issue: OperationalIssue = {
-            id: `iss-${Date.now()}`,
+  // ----- issues -----
+  const createOperationalIssue: AveronContextValue['createOperationalIssue'] = useCallback(
+    (input) => {
+      const actor = getActorMember();
+      dispatch('createOperationalIssue', { eventId: stateRef.current.activeEventId, ...input }, `Issue: ${input.title}`, (prev) => ({
+        ...prev,
+        operationalIssues: [
+          {
+            id: `tmp-issue-${Date.now()}`,
             eventId: prev.activeEventId,
-            title: input.title.trim(),
-            description: input.description.trim(),
+            title: input.title,
+            description: input.description,
             category: input.category,
             priority: input.priority,
-            status: 'Open',
             spaceId: input.spaceId,
-            location: input.location?.trim(),
+            location: input.location,
             linkedTaskId: input.linkedTaskId,
-            reportedById: actor.id,
-            reportedByName: actor.name,
-            reportedByRole: prev.activeRole,
+            reportedById: actor?.id ?? '',
+            reportedByName: actor?.name ?? 'Staff',
+            reportedByRole: actor?.role ?? 'staff',
+            status: 'Open' as const,
             comments: [],
-            createdAt: nowIso,
-            updatedAt: nowIso,
-          };
-          return {
-            ...prev,
-            operationalIssues: [issue, ...prev.operationalIssues],
-            notifications: [
-              {
-                id: `ntf-${Date.now()}`,
-                targetRoles: ['manager', 'owner'],
-                title: `New Issue: ${issue.title}`,
-                message: `${actor.name} (${issue.category}) reported an issue.`,
-                category: 'issue',
-                severity: issue.priority === 'Urgent' ? 'error' : 'warning',
-                read: false,
-                createdAt: nowIso,
-                entityType: 'issue',
-                entityId: issue.id,
-                deepLinkTab: 'issues',
-              },
-              ...prev.notifications,
-            ],
-            auditLogs: appendAudit(prev, {
-              action: 'ISSUE_REPORTED',
-              actorId: actor.id,
-              actorName: actor.name,
-              actorRole: prev.activeRole,
-              entityType: 'issue',
-              entityId: issue.id,
-              summary: `${actor.name} reported "${issue.title}".`,
-            }),
-          };
-        },
-        { action: 'CREATE_ISSUE', entity: input.title, summary: `Reported ${input.category} issue` }
-      );
-      pushToast({ title: 'Issue Reported', description: 'Sent directly to Event Manager and Owner.', tone: 'warning' });
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+          ...prev.operationalIssues,
+        ],
+      }));
     },
-    [commitState, getCurrentActor, pushToast]
+    [dispatch, getActorMember],
   );
 
   const assignIssue = useCallback(
-    (issueId: string, memberId: string): boolean => {
-      if (!hasPermission(state.activeRole, 'issues:manage')) return false;
-      commitState((prev) => {
-        const assignee = prev.team.find((m) => m.id === memberId);
-        const issue = prev.operationalIssues.find((i) => i.id === issueId);
-        if (!assignee || !issue) return prev;
-        const nowIso = new Date().toISOString();
-        return {
-          ...prev,
-          operationalIssues: prev.operationalIssues.map((i) =>
-            i.id === issueId
-              ? {
-                  ...i,
-                  assignedToId: assignee.id,
-                  assignedToName: assignee.name,
-                  status: i.status === 'Open' ? 'In Progress' : i.status,
-                  updatedAt: nowIso,
-                }
-              : i
-          ),
-          notifications: [
-            {
-              id: `ntf-${Date.now()}`,
-              targetRoles: [assignee.role],
-              targetMemberIds: [assignee.id],
-              title: `Issue Assigned to You`,
-              message: `Please resolve: ${issue.title}`,
-              category: 'issue',
-              severity: 'warning',
-              read: false,
-              createdAt: nowIso,
-              entityType: 'issue',
-              entityId: issueId,
-              deepLinkTab: assignee.role === 'staff' ? 'tasks' : 'issues',
-            },
-            ...prev.notifications,
-          ],
-        };
-      });
-      pushToast({ title: 'Issue Assigned', description: 'Responsible team member notified.', tone: 'success' });
+    (issueId: string, memberId: string) => {
+      dispatch('assignIssue', { issueId, memberId }, 'Assign issue', (prev) => ({
+        ...prev,
+        operationalIssues: prev.operationalIssues.map((i) =>
+          i.id === issueId
+            ? { ...i, assignedToId: memberId, assignedToName: prev.team.find((m) => m.id === memberId)?.name }
+            : i,
+        ),
+      }));
       return true;
     },
-    [state.activeRole, commitState, pushToast]
+    [dispatch],
   );
 
   const updateIssueStatus = useCallback(
-    (issueId: string, status: IssueStatus): boolean => {
-      if (!hasPermission(state.activeRole, 'issues:manage')) return false;
-      commitState((prev) => {
-        const issue = prev.operationalIssues.find((i) => i.id === issueId);
-        if (!issue) return prev;
-        const nowIso = new Date().toISOString();
-        return {
-          ...prev,
-          operationalIssues: prev.operationalIssues.map((i) =>
-            i.id === issueId ? { ...i, status, updatedAt: nowIso } : i
-          ),
-          notifications:
-            status === 'Resolved' || status === 'Closed'
-              ? [
-                  {
-                    id: `ntf-${Date.now()}`,
-                    targetRoles: [issue.reportedByRole, 'manager', 'owner'],
-                    targetMemberIds: [issue.reportedById],
-                    title: `Issue ${status}: ${issue.title}`,
-                    message: `Operational issue marked ${status}.`,
-                    category: 'issue',
-                    severity: 'success',
-                    read: false,
-                    createdAt: nowIso,
-                    entityType: 'issue',
-                    entityId: issueId,
-                    deepLinkTab: 'issues',
-                  },
-                  ...prev.notifications,
-                ]
-              : prev.notifications,
-        };
-      });
-      pushToast({ title: `Issue ${status}`, description: 'Updated across management feed.', tone: 'success' });
+    (issueId: string, status: IssueStatus) => {
+      dispatch('updateIssueStatus', { issueId, status }, `Issue -> ${status}`, (prev) => ({
+        ...prev,
+        operationalIssues: prev.operationalIssues.map((i) => (i.id === issueId ? { ...i, status } : i)),
+      }));
       return true;
     },
-    [state.activeRole, commitState, pushToast]
+    [dispatch],
   );
 
   const addIssueComment = useCallback(
     (issueId: string, body: string) => {
-      const trimmed = body.trim();
-      if (!trimmed) return;
-      commitState((prev) => {
-        const actor = getCurrentActor(prev);
-        const comment: IssueComment = {
-          id: `icm-${Date.now()}`,
-          issueId,
-          authorId: actor.id,
-          authorName: actor.name,
-          authorRole: prev.activeRole,
-          body: trimmed,
-          createdAt: new Date().toISOString(),
-        };
-        return {
-          ...prev,
-          operationalIssues: prev.operationalIssues.map((i) =>
-            i.id === issueId
-              ? { ...i, comments: [...i.comments, comment], updatedAt: comment.createdAt }
-              : i
-          ),
-        };
-      });
+      const actor = getActorMember();
+      dispatch('addIssueComment', { issueId, body }, 'Issue comment', (prev) => ({
+        ...prev,
+        operationalIssues: prev.operationalIssues.map((i) =>
+          i.id === issueId
+            ? {
+                ...i,
+                comments: [
+                  ...i.comments,
+                  {
+                    id: `tmp-icmt-${Date.now()}`,
+                    issueId,
+                    authorId: actor?.id ?? '',
+                    authorName: actor?.name ?? 'Staff',
+                    authorRole: actor?.role ?? 'staff',
+                    body,
+                    createdAt: new Date().toISOString(),
+                  },
+                ],
+              }
+            : i,
+        ),
+      }));
     },
-    [commitState, getCurrentActor]
+    [dispatch, getActorMember],
   );
 
-  /* --- Team Communication Actions --- */
+  // ----- communication -----
   const createConversation = useCallback(
-    (type: ConversationType, title: string, participantIds: string[]): string | null => {
-      const actor = getCurrentActor(state);
-      const uniqueIds = Array.from(new Set([actor.id, ...participantIds]));
-      if (uniqueIds.length < 2 && type === 'direct') return null;
-
-      // Reuse existing direct conversation between same 2 participants
-      if (type === 'direct' && uniqueIds.length === 2) {
-        const existing = state.conversations.find(
-          (c) =>
-            c.type === 'direct' &&
-            c.participantIds.length === 2 &&
-            uniqueIds.every((id) => c.participantIds.includes(id))
-        );
-        if (existing) return existing.id;
-      }
-
-      const id = `cnv-${Date.now()}`;
-      const nowIso = new Date().toISOString();
-      commitState((prev) => {
-        const conv: TeamConversation = {
-          id,
-          eventId: prev.activeEventId,
-          type,
-          title: title.trim() || 'Team Conversation',
-          participantIds: uniqueIds,
-          createdById: actor.id,
-          createdAt: nowIso,
-          updatedAt: nowIso,
-        };
-        const others = uniqueIds.filter((pid) => pid !== actor.id);
-        const otherRoles = Array.from(
-          new Set(prev.team.filter((m) => others.includes(m.id)).map((m) => m.role))
-        );
-        return {
-          ...prev,
-          conversations: [conv, ...prev.conversations],
-          notifications:
-            others.length > 0 && type === 'group'
-              ? [
-                  {
-                    id: `ntf-${Date.now()}`,
-                    targetRoles: otherRoles,
-                    targetMemberIds: others,
-                    title: `Added to Group: ${conv.title}`,
-                    message: `${actor.name} added you to a team conversation.`,
-                    category: 'message',
-                    severity: 'info',
-                    read: false,
-                    createdAt: nowIso,
-                    entityType: 'conversation',
-                    entityId: id,
-                    deepLinkTab: 'messages',
-                  },
-                  ...prev.notifications,
-                ]
-              : prev.notifications,
-        };
-      });
-      return id;
+    (type: ConversationType, title: string, participantIds: string[]) => {
+      const st = stateRef.current;
+      const actor = getActorMember(st);
+      const tmpId = `tmp-conv-${Date.now()}`;
+      tempConvRef.current.set(tmpId, { title, eventId: st.activeEventId });
+      dispatch('createConversation', { eventId: st.activeEventId, type, title, participantIds }, `Conversation: ${title}`, (prev) => ({
+        ...prev,
+        conversations: [
+          {
+            id: tmpId,
+            eventId: prev.activeEventId,
+            type,
+            title,
+            participantIds: [...new Set([actor?.id ?? '', ...participantIds])].filter(Boolean),
+            createdById: actor?.id ?? '',
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+          ...prev.conversations,
+        ],
+      }));
+      return tmpId;
     },
-    [state, commitState, getCurrentActor]
+    [dispatch, getActorMember],
   );
 
   const sendMessage = useCallback(
     (conversationId: string, body: string, attachmentUrl?: string, attachmentName?: string) => {
-      const trimmed = body.trim();
-      if (!trimmed && !attachmentUrl) return;
-      commitState((prev) => {
-        const actor = getCurrentActor(prev);
-        const conv = prev.conversations.find((c) => c.id === conversationId);
-        if (!conv || !canAccessConversation(prev.activeRole, actor.id, conv)) return prev;
-        const nowIso = new Date().toISOString();
-        const msg: ChatMessage = {
-          id: `msg-${Date.now()}`,
-          conversationId,
-          senderId: actor.id,
-          senderName: actor.name,
-          senderRole: prev.activeRole,
-          body: trimmed || (attachmentName ? `Attached: ${attachmentName}` : 'Attachment'),
-          attachmentUrl,
-          attachmentName,
-          createdAt: nowIso,
-          readByIds: [actor.id],
-        };
-        const recipients = conv.participantIds.filter((id) => id !== actor.id);
-        const recipientRoles = Array.from(
-          new Set(prev.team.filter((m) => recipients.includes(m.id)).map((m) => m.role))
-        );
-
-        return {
-          ...prev,
-          messages: [...prev.messages, msg],
-          conversations: prev.conversations.map((c) =>
-            c.id === conversationId ? { ...c, updatedAt: nowIso } : c
-          ),
-          notifications:
-            recipients.length > 0
-              ? [
-                  {
-                    id: `ntf-${Date.now()}`,
-                    targetRoles: recipientRoles,
-                    targetMemberIds: recipients,
-                    title: `New Message from ${actor.name}`,
-                    message: msg.body.slice(0, 90),
-                    category: 'message',
-                    severity: 'info',
-                    read: false,
-                    createdAt: nowIso,
-                    entityType: 'conversation',
-                    entityId: conversationId,
-                    deepLinkTab: 'messages',
-                  },
-                  ...prev.notifications,
-                ]
-              : prev.notifications,
-        };
-      });
+      const actor = getActorMember();
+      applyLocal((prev) => ({
+        ...prev,
+        messages: [
+          ...prev.messages,
+          {
+            id: `tmp-msg-${Date.now()}`,
+            conversationId,
+            senderId: actor?.id ?? '',
+            senderName: actor?.name ?? 'Staff',
+            senderRole: actor?.role ?? 'staff',
+            body,
+            attachmentUrl,
+            attachmentName,
+            createdAt: new Date().toISOString(),
+            readByIds: [],
+          },
+        ],
+      }));
+      void (async () => {
+        const realId = await resolveConversationId(conversationId);
+        enqueueOp('sendMessage', { conversationId: realId, body, attachmentUrl, attachmentName }, 'Send message');
+      })();
     },
-    [commitState, getCurrentActor]
+    [applyLocal, enqueueOp, getActorMember, resolveConversationId],
   );
 
   const markConversationRead = useCallback(
     (conversationId: string) => {
-      commitState((prev) => {
-        const actor = getCurrentActor(prev);
-        if (!actor) return prev;
-        return {
-          ...prev,
-          messages: prev.messages.map((m) =>
-            m.conversationId === conversationId && !m.readByIds.includes(actor.id)
-              ? { ...m, readByIds: [...m.readByIds, actor.id] }
-              : m
-          ),
-        };
-      });
+      const actor = getActorMember();
+      applyLocal((prev) => ({
+        ...prev,
+        messages: prev.messages.map((m) =>
+          m.conversationId === conversationId && actor && !m.readByIds.includes(actor.id)
+            ? { ...m, readByIds: [...m.readByIds, actor.id] }
+            : m,
+        ),
+      }));
+      void (async () => {
+        const realId = await resolveConversationId(conversationId);
+        enqueueOp('markConversationRead', { conversationId: realId }, 'Mark conversation read');
+      })();
     },
-    [commitState, getCurrentActor]
+    [applyLocal, enqueueOp, getActorMember, resolveConversationId],
   );
 
-  /* --- Unified Profile & Role-Specific Settings --- */
-  const updateMemberProfile = updateStaffProfile;
-
+  // ----- preferences -----
   const updateRolePreferences = useCallback(
     (role: Role, prefs: Partial<RolePreferences>) => {
-      if (prefs.language) persistLocale(prefs.language);
-      commitState((prev) => ({
+      if (prefs.language === 'en' || prefs.language === 'fr') setLocale(prefs.language);
+      dispatch('updatePreferences', { prefs: { role: prefs } }, 'Update preferences', (prev) => ({
         ...prev,
-        rolePreferences: prefs.language
-          ? {
-              owner: { ...prev.rolePreferences.owner, ...(role === 'owner' ? prefs : {}), language: prefs.language },
-              manager: { ...prev.rolePreferences.manager, ...(role === 'manager' ? prefs : {}), language: prefs.language },
-              cashier: { ...prev.rolePreferences.cashier, ...(role === 'cashier' ? prefs : {}), language: prefs.language },
-              bartender: { ...prev.rolePreferences.bartender, ...(role === 'bartender' ? prefs : {}), language: prefs.language },
-              staff: { ...prev.rolePreferences.staff, ...(role === 'staff' ? prefs : {}), language: prefs.language },
-            }
-          : {
-              ...prev.rolePreferences,
-              [role]: { ...prev.rolePreferences[role], ...prefs },
-            },
-        staffPreferences: {
-          ...prev.staffPreferences,
-          ...(prefs.language ? { language: prefs.language } : {}),
-          ...(role === 'staff'
-            ? {
-                ...(prefs.themePreference ? { themePreference: prefs.themePreference } : {}),
-                ...(prefs.notifyNewAssignments !== undefined
-                  ? { notifyNewAssignments: prefs.notifyNewAssignments }
-                  : {}),
-                ...(prefs.notifyUrgentAnnouncements !== undefined
-                  ? { notifyUrgentAnnouncements: prefs.notifyUrgentAnnouncements }
-                  : {}),
-                ...(prefs.notifyScheduleChanges !== undefined
-                  ? { notifyScheduleChanges: prefs.notifyScheduleChanges }
-                  : {}),
-              }
-            : {}),
+        rolePreferences: {
+          ...prev.rolePreferences,
+          [role]: { ...prev.rolePreferences[role], ...prefs, language: prefs.language ?? prev.rolePreferences[role].language },
         },
       }));
     },
-    [commitState]
+    [dispatch],
   );
 
-  const clearDeepLink = useCallback(() => setPendingDeepLink(null), []);
-  const triggerDeepLink = useCallback((target: Omit<DeepLinkTarget, 'nonce'>) => {
-    setPendingDeepLink({ ...target, nonce: Date.now() });
-  }, []);
-
+  // ----- notifications / deep links (local) -----
   const markNotificationRead = useCallback(
     (id: string) => {
-      commitState((prev) => {
-        const actor = getCurrentActor(prev);
-        return {
-          ...prev,
-          notifications: prev.notifications.map((n) =>
-            n.id === id
-              ? {
-                  ...n,
-                  read: true,
-                  readByIds: actor
-                    ? Array.from(new Set([...(n.readByIds || []), actor.id]))
-                    : n.readByIds,
-                }
-              : n
-          ),
-        };
-      });
+      const actor = getActorMember();
+      dispatch('markNotificationRead', { notificationId: id }, 'Mark notification read', (prev) => ({
+        ...prev,
+        notifications: prev.notifications.map((x) =>
+          x.id === id ? { ...x, read: true, readByIds: actor && !(x.readByIds ?? []).includes(actor.id) ? [...(x.readByIds ?? []), actor.id] : x.readByIds } : x,
+        ),
+      }));
     },
-    [commitState, getCurrentActor]
+    [dispatch, getActorMember],
   );
 
   const markAllNotificationsRead = useCallback(
-    (role: Role) => {
-      commitState((prev) => {
-        const actor = getCurrentActor(prev);
-        return {
+    (_role: Role) => {
+      const actor = getActorMember();
+      dispatch(
+        'markAllNotificationsRead',
+        { organizationId: stateRef.current.activeOrganizationId },
+        'Mark all notifications read',
+        (prev) => ({
           ...prev,
-          notifications: prev.notifications.map((n) => {
+          notifications: prev.notifications.map((x) => {
             const targeted =
-              n.targetRoles.includes(role) &&
-              (!n.targetMemberIds || (actor && n.targetMemberIds.includes(actor.id)));
-            if (!targeted) return n;
-            return {
-              ...n,
-              read: true,
-              readByIds: actor
-                ? Array.from(new Set([...(n.readByIds || []), actor.id]))
-                : n.readByIds,
-            };
+              (!x.targetMemberIds || x.targetMemberIds.length === 0 || (actor && x.targetMemberIds.includes(actor.id))) &&
+              (!x.targetRoles || x.targetRoles.length === 0 || (actor && x.targetRoles.includes(actor.role)));
+            return targeted ? { ...x, read: true } : x;
           }),
-        };
-      });
+        }),
+      );
     },
-    [commitState, getCurrentActor]
+    [dispatch, getActorMember],
   );
 
-  const locale: Locale = state.rolePreferences[state.activeRole]?.language ?? 'en';
+  const triggerDeepLink = useCallback((target: Omit<DeepLinkTarget, 'nonce'>) => {
+    setPendingDeepLink({ ...target, nonce: Date.now() });
+  }, []);
+  const clearDeepLink = useCallback(() => setPendingDeepLink(null), []);
 
   const value = useMemo<AveronContextValue>(
     () => ({
       state,
-      locale,
       hydrated,
+      backendReady,
+      backendEmpty,
       isOnline: browserOnline,
       effectiveOnline,
       isSyncing,
+      simulateOffline,
+      setSimulateOffline,
       toasts,
       dismissToast,
       pushToast,
       syncNow,
       resetDemoData,
+      bootstrapOrganization,
       setActiveRole,
+      setActiveMemberId,
+      setActiveOrganizationId,
       setActiveEventId,
       createOrder,
       retryOrderPayment,
+      confirmOrderPayment,
       requestOrderRefund,
       authorizeOrderRefund,
+      cancelOrder,
       validateTicketPickup,
       openCashSession,
       recordCashMovement,
@@ -3004,12 +2003,14 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
       resolveIncident,
       proposeEventClosure,
       confirmEventClosure,
+      activateEvent,
       addTeamMember,
       updateTeamMemberRole,
       removeTeamMember,
       addBarStation,
       upsertProduct,
       createEvent,
+      createOrganization,
       setDutyStatus,
       updateStaffTaskStatus,
       submitTaskReport,
@@ -3041,6 +2042,7 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
       markConversationRead,
       updateMemberProfile,
       updateRolePreferences,
+      locale,
       pendingDeepLink,
       clearDeepLink,
       triggerDeepLink,
@@ -3048,79 +2050,22 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
       markAllNotificationsRead,
     }),
     [
-      state,
-      locale,
-      hydrated,
-      browserOnline,
-      effectiveOnline,
-      isSyncing,
-      toasts,
-      dismissToast,
-      pushToast,
-      syncNow,
-      resetDemoData,
-      setActiveRole,
-      setActiveEventId,
-      createOrder,
-      retryOrderPayment,
-      requestOrderRefund,
-      authorizeOrderRefund,
-      validateTicketPickup,
-      openCashSession,
-      recordCashMovement,
-      closeCashSession,
-      acceptOrder,
-      startOrderPrep,
-      markOrderReady,
-      reportProductStock,
-      reviewStockAdjustment,
-      createIncident,
-      resolveIncident,
-      proposeEventClosure,
-      confirmEventClosure,
-      addTeamMember,
-      updateTeamMemberRole,
-      removeTeamMember,
-      addBarStation,
-      upsertProduct,
-      createEvent,
-      setDutyStatus,
-      updateStaffTaskStatus,
-      submitTaskReport,
-      markAnnouncementRead,
-      markAllAnnouncementsRead,
-      updateStaffProfile,
-      updateStaffPreferences,
-      createStaffTask,
-      updateStaffTask,
-      addTaskComment,
-      deleteStaffTask,
-      reviewStaffTaskApproval,
-      publishAnnouncement,
-      updateStaffAssignments,
-      upsertEventSpace,
-      deleteEventSpace,
-      setEventFloorPlan,
-      updateSpacePosition,
-      addSpaceConnection,
-      deleteSpaceConnection,
-      assignStaffToSpace,
-      updateManagerDelegation,
-      createOperationalIssue,
-      assignIssue,
-      updateIssueStatus,
-      addIssueComment,
-      createConversation,
-      sendMessage,
-      markConversationRead,
-      updateMemberProfile,
-      updateRolePreferences,
-      pendingDeepLink,
-      clearDeepLink,
-      triggerDeepLink,
-      markNotificationRead,
-      markAllNotificationsRead,
-    ]
+      state, hydrated, backendReady, backendEmpty, browserOnline, effectiveOnline, isSyncing, simulateOffline,
+      setSimulateOffline, toasts, dismissToast, pushToast, syncNow, resetDemoData, bootstrapOrganization,
+      setActiveRole, setActiveMemberId, setActiveOrganizationId, setActiveEventId, createOrder, retryOrderPayment, confirmOrderPayment,
+      requestOrderRefund, authorizeOrderRefund, cancelOrder, validateTicketPickup, openCashSession,
+      recordCashMovement, closeCashSession, acceptOrder, startOrderPrep, markOrderReady, reportProductStock,
+      reviewStockAdjustment, createIncident, resolveIncident, proposeEventClosure, confirmEventClosure,
+      activateEvent, addTeamMember, updateTeamMemberRole, removeTeamMember, addBarStation, upsertProduct,
+      createEvent, createOrganization, setDutyStatus, updateStaffTaskStatus, submitTaskReport,
+      markAnnouncementRead, markAllAnnouncementsRead, updateStaffProfile, updateStaffPreferences,
+      createStaffTask, updateStaffTask, addTaskComment, deleteStaffTask, reviewStaffTaskApproval,
+      publishAnnouncement, updateStaffAssignments, upsertEventSpace, deleteEventSpace, setEventFloorPlan,
+      updateSpacePosition, addSpaceConnection, deleteSpaceConnection, assignStaffToSpace,
+      updateManagerDelegation, createOperationalIssue, assignIssue, updateIssueStatus, addIssueComment,
+      createConversation, sendMessage, markConversationRead, updateMemberProfile, updateRolePreferences,
+      locale, pendingDeepLink, clearDeepLink, triggerDeepLink, markNotificationRead, markAllNotificationsRead,
+    ],
   );
 
   return <AveronContext.Provider value={value}>{children}</AveronContext.Provider>;
@@ -3128,6 +2073,6 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
 
 export function useAveron() {
   const ctx = useContext(AveronContext);
-  if (!ctx) throw new Error('useAveron must be used inside AveronProvider');
+  if (!ctx) throw new Error('useAveron must be used within AveronProvider');
   return ctx;
 }

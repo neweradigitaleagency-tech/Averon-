@@ -1,4 +1,4 @@
-import { ManagerDelegatedPermissions, Role, StaffTask, TeamConversation } from '@/types/averon';
+import type { ManagerDelegatedPermissions, Role, StaffTask, TeamConversation } from '@/types/averon';
 
 export type Permission =
   | 'dashboard:view_own'

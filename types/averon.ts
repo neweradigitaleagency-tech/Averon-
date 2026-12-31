@@ -1,6 +1,6 @@
 export type Role = 'owner' | 'manager' | 'cashier' | 'bartender' | 'staff';
 
-export type PaymentMethod = 'Cash' | 'Orange Money' | 'Card';
+export type PaymentMethod = 'Cash' | 'Orange Money';
 
 export type PaymentStatus =
   | 'Completed'
@@ -14,9 +14,15 @@ export type FulfillmentStatus =
   | 'Accepted'
   | 'Preparing'
   | 'Ready'
-  | 'Picked Up';
+  | 'Picked Up'
+  | 'Cancelled';
 
-export type EventStatus = 'Active' | 'Closure Proposed' | 'Closed';
+export type EventStatus = 'Draft' | 'Active' | 'Closure Proposed' | 'Closed';
+
+export interface OrganizationRecord {
+  id: string;
+  name: string;
+}
 
 export type StaffAssignmentCategory =
   | 'Floor Staff'
@@ -235,7 +241,12 @@ export interface OrderTransaction {
   readyAt?: string;
   pickedUpAt?: string;
   refundRequested?: boolean;
+  refundRequestedBy?: string;
+  refundReason?: string;
   refundAuthorizedBy?: string;
+  refundAuthorizedAt?: string;
+  omReference?: string;
+  clientOpId?: string;
   sessionId?: string;
   offlineCreated?: boolean;
 }
@@ -439,7 +450,16 @@ export interface AuditLogEntry {
     | 'security'
     | 'space'
     | 'issue'
-    | 'message';
+    | 'message'
+    | 'order'
+    | 'payment'
+    | 'cash'
+    | 'stock'
+    | 'event'
+    | 'team'
+    | 'product'
+    | 'bar'
+    | 'closure';
   entityId: string;
   summary: string;
   createdAt: string;
@@ -522,7 +542,7 @@ export interface SyncOperation {
   entity: string;
   summary: string;
   createdAt: string;
-  status: 'queued' | 'synced';
+  status: 'queued' | 'synced' | 'failed';
 }
 
 export interface HourlyMetricPoint {
@@ -534,6 +554,9 @@ export interface HourlyMetricPoint {
 
 export interface AveronState {
   activeRole: Role;
+  activeOrganizationId: string;
+  organizations: OrganizationRecord[];
+  activeMemberId?: string;
   activeEventId: string;
   events: EventRecord[];
   bars: BarStation[];

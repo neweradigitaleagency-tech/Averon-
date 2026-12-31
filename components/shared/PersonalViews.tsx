@@ -232,6 +232,7 @@ export function SettingsView({
     syncNow,
     isSyncing,
     resetDemoData,
+    backendReady,
   } = useAveron();
 
   const queuedOps = state.syncQueue.filter((q) => q.status === 'queued');
@@ -272,14 +273,16 @@ export function SettingsView({
               Restore original demo events, orders, and cash history.
             </div>
           </div>
-          <button
-            type="button"
-            onClick={resetDemoData}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300"
-          >
-            <RotateCcw className="h-4 w-4" />
-            Reset Data
-          </button>
+          {!backendReady && (
+            <button
+              type="button"
+              onClick={resetDemoData}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Reset Data
+            </button>
+          )}
         </div>
       </div>
 

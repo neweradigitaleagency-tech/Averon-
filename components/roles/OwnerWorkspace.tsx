@@ -43,6 +43,8 @@ export function OwnerWorkspace({
     addBarStation,
     upsertProduct,
     createEvent,
+    activateEvent,
+    proposeEventClosure,
     confirmEventClosure,
     reviewStockAdjustment,
     authorizeOrderRefund,
@@ -112,19 +114,14 @@ export function OwnerWorkspace({
     const om = completedOrders
       .filter((o) => o.paymentMethod === 'Orange Money')
       .reduce((s, o) => s + o.total, 0);
-    const card = completedOrders
-      .filter((o) => o.paymentMethod === 'Card')
-      .reduce((s, o) => s + o.total, 0);
     const discounts = completedOrders.reduce((s, o) => s + o.discountAmount, 0);
-    const sum = Math.max(1, cash + om + card);
+    const sum = Math.max(1, cash + om);
     return {
       cash,
       om,
-      card,
       discounts,
       cashPct: Math.round((cash / sum) * 100),
       omPct: Math.round((om / sum) * 100),
-      cardPct: Math.round((card / sum) * 100),
     };
   }, [completedOrders]);
 
@@ -148,19 +145,30 @@ export function OwnerWorkspace({
   }, [state.bars, state.activeEventId, completedOrders]);
 
   const handleExportCSV = () => {
-    const headers = ['Reference', 'Ticket', 'Bar', 'Method', 'Status', 'Fulfillment', 'Total_FCFA', 'Cashier', 'CreatedAt'];
+    const cell = (v: string | number) => {
+      const text = String(v ?? '');
+      return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    };
+    const headers = ['Reference', 'Ticket', 'Bar', 'Method', 'Status', 'Fulfillment', 'Subtotal_FCFA', 'Discount_FCFA', 'DiscountReason', 'Total_FCFA', 'Cashier', 'OMReference', 'RefundAuthorizer', 'SessionId', 'Items', 'CreatedAt'];
     const rows = eventOrders.map((o) =>
       [
         o.reference,
         o.ticketCode,
-        `"${o.barName}"`,
+        o.barName,
         o.paymentMethod,
         o.paymentStatus,
         o.fulfillmentStatus,
+        o.subtotal,
+        o.discountAmount,
+        o.discountReason ?? '',
         o.total,
-        `"${o.cashierName}"`,
+        o.cashierName,
+        o.omReference ?? '',
+        o.refundAuthorizedBy ?? '',
+        o.sessionId ?? '',
+        o.items.map((i) => `${i.qty}x ${i.name} @ ${i.unitPrice}`).join('; '),
         o.createdAt,
-      ].join(',')
+      ].map(cell).join(',')
     );
     const csv = [headers.join(','), ...rows].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -173,8 +181,10 @@ export function OwnerWorkspace({
   };
 
   if (activeTab === 'dashboard') {
-    const seriesTotal = state.hourlySeries.reduce((s, p) => s + p.sales, 0) + totalRevenue;
-    const seriesOrders = state.hourlySeries.reduce((s, p) => s + p.orders, 0) + eventOrders.length;
+    // hourlySeries is derived server-side from the same orders — never add it
+    // on top of totalRevenue (that double-counted the dashboard).
+    const seriesTotal = totalRevenue;
+    const seriesOrders = eventOrders.length;
 
     return (
       <div className="space-y-4">
@@ -312,7 +322,6 @@ export function OwnerWorkspace({
               summaryMetrics={[
                 { label: tx.cashSales, value: formatFCFA(paymentMix.cash) },
                 { label: 'Orange Money', value: formatFCFA(paymentMix.om) },
-                { label: tx.cardTab, value: formatFCFA(paymentMix.card) },
                 { label: tx.discounts, value: formatFCFA(paymentMix.discounts) },
               ]}
               channels={[
@@ -327,12 +336,6 @@ export function OwnerWorkspace({
                   valueLabel: `${paymentMix.cashPct}%`,
                   sharePercent: paymentMix.cashPct,
                   colorClass: 'bg-emerald-500',
-                },
-                {
-                  label: tx.cardTab,
-                  valueLabel: `${paymentMix.cardPct}%`,
-                  sharePercent: paymentMix.cardPct,
-                  colorClass: 'bg-sky-500',
                 },
                 {
                   label: tx.refundedVoid,
@@ -429,12 +432,32 @@ export function OwnerWorkspace({
                         evt.status === 'Closure Proposed' &&
                           'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400',
                         evt.status === 'Closed' &&
-                          'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                          'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+                        evt.status === 'Draft' &&
+                          'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-400'
                       )}
                     >
                       {evt.status}
                     </span>
-                    {evt.status !== 'Closed' && (
+                    {evt.status === 'Draft' && (
+                      <button
+                        type="button"
+                        onClick={() => activateEvent(evt.id)}
+                        className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                      >
+                        Activate Event
+                      </button>
+                    )}
+                    {evt.status === 'Active' && (
+                      <button
+                        type="button"
+                        onClick={() => proposeEventClosure(evt.id)}
+                        className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-amber-300 px-3 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300"
+                      >
+                        Propose Closure
+                      </button>
+                    )}
+                    {evt.status === 'Closure Proposed' && (
                       <button
                         type="button"
                         onClick={() => confirmEventClosure(evt.id)}
@@ -847,6 +870,7 @@ export function OwnerWorkspace({
 
   if (activeTab === 'sales') {
     const filtered = state.orders.filter((o) => {
+      if (o.eventId !== state.activeEventId) return false;
       const matchQuery =
         !searchQuery.trim() ||
         o.reference.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -973,6 +997,39 @@ export function OwnerWorkspace({
           Export CSV Report
         </button>
       </div>
+
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Audit Trail</h3>
+        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          Server-written record of financial, stock, cash and administrative actions for the active organization.
+        </p>
+        <div className="mt-4 overflow-x-auto">
+          {state.auditLogs.length === 0 ? (
+            <p className="text-xs text-slate-400">No audit entries yet for this organization.</p>
+          ) : (
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-100 text-slate-400 dark:border-slate-800">
+                  <th className="pb-2 pr-3 font-medium">When</th>
+                  <th className="pb-2 pr-3 font-medium">Actor</th>
+                  <th className="pb-2 pr-3 font-medium">Action</th>
+                  <th className="pb-2 font-medium">Summary</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {state.auditLogs.slice(0, 50).map((a) => (
+                  <tr key={a.id}>
+                    <td className="py-2 pr-3 whitespace-nowrap tabular-nums text-slate-500 dark:text-slate-400">{formatDateTime(a.createdAt)}</td>
+                    <td className="py-2 pr-3 whitespace-nowrap">{a.actorName} <span className="text-slate-400">({a.actorRole})</span></td>
+                    <td className="py-2 pr-3 whitespace-nowrap font-mono">{a.action}</td>
+                    <td className="py-2">{a.summary}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <section className="rounded-2xl border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
