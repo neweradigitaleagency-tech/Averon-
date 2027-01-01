@@ -17,13 +17,15 @@ import {
   reqUuid,
   toApiError,
 } from '@/lib/server/http';
+import { demoModeEnabled, type SessionActor } from '@/lib/server/session';
 
 /**
- * Server-side operation dispatch (auth deferred by owner decision):
- * the client sends its actorId, but the ROLE is always re-derived from DB
- * memberships here — never trusted from the payload. When Supabase Auth lands
- * (P0-1), actorId comes from the verified session instead of the body.
- * Money/stock/cash/prep/closure operations delegate to transactional RPCs.
+ * Server-side operation dispatch (P1 identity boundary):
+ * the actor is derived from the verified Supabase session (see
+ * lib/server/session.ts) — the client-supplied actorId is never trusted as
+ * identity. ALLOW_DEMO_ACTOR=true (local/trusted envs only) re-enables the
+ * legacy body-actor path for demo flows. Roles are always re-derived from DB
+ * memberships. Money/stock/cash/prep/closure delegate to transactional RPCs.
  */
 
 export interface ClientOp {
@@ -197,14 +199,26 @@ async function canManageSpaces(
 interface Actor {
   id: string;
   name: string;
-  role: Role;
+  role: string;
 }
 
-async function loadActor(db: SupabaseClient, actorId: unknown): Promise<Actor> {
+async function loadDemoActor(db: SupabaseClient, actorId: unknown): Promise<Actor> {
   const id = reqUuid(actorId, 'actorId');
   const member = await one(db, 'app_members', id);
   if (str(member, 'account_status') === 'Suspended') throw forbidden('suspended member');
-  return { id, name: str(member, 'full_name'), role: str(member, 'role') as Role };
+  return { id, name: str(member, 'full_name'), role: str(member, 'role') };
+}
+
+async function resolveActor(
+  db: SupabaseClient,
+  op: ClientOp,
+  sessionActor: SessionActor | null,
+): Promise<Actor> {
+  if (sessionActor) {
+    return { id: sessionActor.id, name: sessionActor.name, role: sessionActor.role };
+  }
+  if (demoModeEnabled()) return loadDemoActor(db, op.actorId);
+  throw new ApiError(401, 'unauthorized: verified session required', 'unauthorized');
 }
 
 function uuidArray(v: unknown, field: string): string[] {
@@ -221,35 +235,49 @@ function dateString(v: unknown, field: string, required = true): string | null {
   return v;
 }
 
-export async function dispatchOperation(db: SupabaseClient, op: ClientOp): Promise<unknown> {
+export async function dispatchOperation(
+  db: SupabaseClient,
+  op: ClientOp,
+  sessionActor: SessionActor | null = null,
+): Promise<unknown> {
   const p: Record<string, unknown> = op.payload ?? {};
   const type = op.type;
 
-  // ----- bootstrap (the only actor-less operation) -----
+  // ----- bootstrap: authenticated org creation (P1), gated open-demo fallback -----
   if (type === 'bootstrapOrganization') {
-    // P0 containment: open org creation is disabled unless the deployment
-    // explicitly opts in (local dev / one-time first-org setup). Authenticated
-    // org creation replaces this in P1/P3.
-    if (process.env.ALLOW_OPEN_BOOTSTRAP !== 'true') {
-      throw forbidden('Open bootstrap disabled (set ALLOW_OPEN_BOOTSTRAP=true only for trusted first-org setup)');
-    }
     const orgName = reqString(p.organizationName, 'organizationName', 200);
-    const ownerName = reqString(p.ownerName, 'ownerName', 120);
-    const ownerEmail = reqString(p.ownerEmail, 'ownerEmail', 200);
-    const org = await insertRow(db, 'organizations', { name: orgName });
-    let member: Row;
-    const { data: existing } = await db.from('app_members').select('*').eq('email', ownerEmail).maybeSingle();
-    member = existing
-      ? (existing as Row)
-      : await insertRow(db, 'app_members', {
-          email: ownerEmail,
-          full_name: ownerName,
-          phone: optString(p.ownerPhone, 40),
-          role: 'owner',
-          duty_status: 'On Duty',
-        });
+    let ownerMemberId: string;
+    let ownerName: string;
+    let org: Row;
+    if (sessionActor) {
+      ownerMemberId = sessionActor.id;
+      ownerName = sessionActor.name;
+      org = await insertRow(db, 'organizations', { name: orgName, owner_member_id: ownerMemberId });
+    } else {
+      // P0 containment retained for demo mode: open org creation stays disabled
+      // unless the deployment explicitly opts in (local dev / first-org setup).
+      if (process.env.ALLOW_OPEN_BOOTSTRAP !== 'true') {
+        throw forbidden('Open bootstrap disabled (set ALLOW_OPEN_BOOTSTRAP=true only for trusted first-org setup)');
+      }
+      ownerName = reqString(p.ownerName, 'ownerName', 120);
+      const ownerEmail = reqString(p.ownerEmail, 'ownerEmail', 200);
+      org = await insertRow(db, 'organizations', { name: orgName });
+      const { data: existing } = await db.from('app_members').select('*').eq('email', ownerEmail).maybeSingle();
+      const member = existing
+        ? (existing as Row)
+        : await insertRow(db, 'app_members', {
+            email: ownerEmail,
+            full_name: ownerName,
+            phone: optString(p.ownerPhone, 40),
+            role: 'owner',
+            duty_status: 'On Duty',
+          });
+      ownerMemberId = str(member, 'id');
+      ownerName = str(member, 'full_name') || ownerName;
+      await patchRow(db, 'organizations', str(org, 'id'), { owner_member_id: ownerMemberId });
+    }
     await db.from('organization_memberships').upsert(
-      { member_id: member.id, organization_id: org.id, role: 'owner' },
+      { member_id: ownerMemberId, organization_id: org.id, role: 'owner' },
       { onConflict: 'member_id,organization_id' },
     );
     let eventId: string | null = null;
@@ -265,14 +293,14 @@ export async function dispatchOperation(db: SupabaseClient, op: ClientOp): Promi
       eventId = str(ev, 'id');
       await db
         .from('event_memberships')
-        .upsert({ event_id: eventId, member_id: member.id, role: 'owner' }, { onConflict: 'event_id,member_id' });
+        .upsert({ event_id: eventId, member_id: ownerMemberId, role: 'owner' }, { onConflict: 'event_id,member_id' });
     }
-    await audit(db, str(org, 'id'), eventId, str(member, 'id'), ownerName, 'owner',
+    await audit(db, str(org, 'id'), eventId, ownerMemberId, ownerName, 'owner',
       'organization.created', 'organization', 'team', str(org, 'id'), `Organization ${orgName} created by ${ownerName}`);
-    return { organizationId: org.id, eventId, memberId: member.id };
+    return { organizationId: org.id, eventId, memberId: ownerMemberId };
   }
 
-  const actor = await loadActor(db, op.actorId);
+  const actor = await resolveActor(db, op, sessionActor);
   const evId = (field = 'eventId') => reqUuid(p[field], field);
   const orgOfEvent = async (eventId: string) => str(await one(db, 'events', eventId), 'organization_id');
 
@@ -371,6 +399,12 @@ export async function dispatchOperation(db: SupabaseClient, op: ClientOp): Promi
       return rpc(db, 'propose_closure', { p_actor_id: actor.id, p_event_id: evId() });
     case 'confirmClosure':
       return rpc(db, 'confirm_closure', { p_actor_id: actor.id, p_event_id: evId() });
+    case 'transferOwnership':
+      return rpc(db, 'transfer_ownership', {
+        p_actor_id: actor.id,
+        p_org_id: reqUuid(p.organizationId, 'organizationId'),
+        p_target_member_id: reqUuid(p.targetMemberId, 'targetMemberId'),
+      });
   }
 
   // ----- CRUD / service operations -----
@@ -471,6 +505,24 @@ export async function dispatchOperation(db: SupabaseClient, op: ClientOp): Promi
       await requireOrgRole(db, orgId, actor.id, ['owner']);
       const memberId = reqUuid(p.memberId, 'memberId');
       const role = reqEnum(p.role, ROLES, 'role');
+      // Single-owner invariant (ADR-001): promoting a member demotes other
+      // owners; demoting the current owner must go through transferOwnership.
+      const orgRow = await one(db, 'organizations', orgId);
+      if (role === 'owner') {
+        const { data: otherOwners } = await db
+          .from('organization_memberships')
+          .select('member_id')
+          .eq('organization_id', orgId)
+          .eq('role', 'owner')
+          .neq('member_id', memberId);
+        for (const other of (otherOwners ?? []) as Row[]) {
+          await db.from('organization_memberships').update({ role: 'manager' })
+            .eq('organization_id', orgId).eq('member_id', str(other, 'member_id'));
+        }
+        await patchRow(db, 'organizations', orgId, { owner_member_id: memberId });
+      } else if (str(orgRow, 'owner_member_id') === memberId) {
+        throw conflict('target is the organization owner; transfer ownership first (transferOwnership)');
+      }
       await db.from('organization_memberships').update({ role }).eq('organization_id', orgId).eq('member_id', memberId);
       await db.from('event_memberships').update({ role, assigned_bar_id: optUuid(p.barId) })
         .eq('member_id', memberId)
@@ -483,6 +535,10 @@ export async function dispatchOperation(db: SupabaseClient, op: ClientOp): Promi
       await requireOrgRole(db, orgId, actor.id, ['owner']);
       const memberId = reqUuid(p.memberId, 'memberId');
       if (memberId === actor.id) throw badRequest('you cannot remove yourself');
+      const orgRow = await one(db, 'organizations', orgId);
+      if (str(orgRow, 'owner_member_id') === memberId) {
+        throw conflict('organization owner cannot be removed; transfer ownership first (transferOwnership)');
+      }
       const eventIds = await allEventIds(db, orgId);
       if (eventIds.length) await db.from('event_memberships').delete().eq('member_id', memberId).in('event_id', eventIds);
       await db.from('organization_memberships').delete().eq('organization_id', orgId).eq('member_id', memberId);

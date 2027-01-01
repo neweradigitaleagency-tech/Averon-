@@ -21,10 +21,17 @@ export interface OutboxRecord {
 const DB_NAME = 'averon_offline_db';
 const DB_VERSION = 2;
 const STORE_NAME = 'workspace';
-const CACHE_KEY = 'averon_cache_v2';
-const OUTBOX_KEY = 'averon_outbox_v2';
-const LS_CACHE_KEY = 'averon_cache_fallback_v2';
-const LS_OUTBOX_KEY = 'averon_outbox_fallback_v2';
+
+// P1: cache/outbox are scoped per principal (auth user id, or 'demo') so
+// accounts on a shared device never share queued operations or snapshots.
+let scope = 'demo';
+export function setOfflineScope(next: string | null | undefined): void {
+  scope = next && next.trim() ? next : 'demo';
+}
+const cacheKey = () => `averon_cache_v2:${scope}`;
+const outboxKey = () => `averon_outbox_v2:${scope}`;
+const lsCacheKey = () => `averon_cache_fallback_v2:${scope}`;
+const lsOutboxKey = () => `averon_outbox_fallback_v2:${scope}`;
 
 function openDatabase(): Promise<IDBDatabase | null> {
   if (typeof window === 'undefined' || !('indexedDB' in window)) return Promise.resolve(null);
@@ -94,10 +101,10 @@ async function idbDelete(key: string): Promise<void> {
 
 export async function loadCache(): Promise<AveronState | null> {
   if (typeof window === 'undefined') return null;
-  const fromIdb = await idbGet<AveronState>(CACHE_KEY);
+  const fromIdb = await idbGet<AveronState>(cacheKey());
   if (fromIdb) return fromIdb;
   try {
-    const raw = window.localStorage.getItem(LS_CACHE_KEY);
+    const raw = window.localStorage.getItem(lsCacheKey());
     return raw ? (JSON.parse(raw) as AveronState) : null;
   } catch {
     return null;
@@ -107,19 +114,19 @@ export async function loadCache(): Promise<AveronState | null> {
 export async function saveCache(state: AveronState): Promise<void> {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(LS_CACHE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(lsCacheKey(), JSON.stringify(state));
   } catch {
     // quota: IndexedDB below is the primary store
   }
-  await idbPut(CACHE_KEY, state);
+  await idbPut(cacheKey(), state);
 }
 
 export async function loadOutbox(): Promise<OutboxRecord[]> {
   if (typeof window === 'undefined') return [];
-  const fromIdb = await idbGet<OutboxRecord[]>(OUTBOX_KEY);
+  const fromIdb = await idbGet<OutboxRecord[]>(outboxKey());
   if (fromIdb) return fromIdb;
   try {
-    const raw = window.localStorage.getItem(LS_OUTBOX_KEY);
+    const raw = window.localStorage.getItem(lsOutboxKey());
     return raw ? (JSON.parse(raw) as OutboxRecord[]) : [];
   } catch {
     return [];
@@ -129,24 +136,24 @@ export async function loadOutbox(): Promise<OutboxRecord[]> {
 export async function saveOutbox(ops: OutboxRecord[]): Promise<void> {
   if (typeof window === 'undefined') return;
   try {
-    if (ops.length === 0) window.localStorage.removeItem(LS_OUTBOX_KEY);
-    else window.localStorage.setItem(LS_OUTBOX_KEY, JSON.stringify(ops));
+    if (ops.length === 0) window.localStorage.removeItem(lsOutboxKey());
+    else window.localStorage.setItem(lsOutboxKey(), JSON.stringify(ops));
   } catch {
     // IndexedDB is primary; localStorage is a best-effort mirror
   }
-  await idbPut(OUTBOX_KEY, ops);
+  await idbPut(outboxKey(), ops);
 }
 
 export async function clearLocalData(): Promise<void> {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.removeItem(LS_CACHE_KEY);
-    window.localStorage.removeItem(LS_OUTBOX_KEY);
+    window.localStorage.removeItem(lsCacheKey());
+    window.localStorage.removeItem(lsOutboxKey());
   } catch {
     // ignore
   }
-  await idbDelete(CACHE_KEY);
-  await idbDelete(OUTBOX_KEY);
+  await idbDelete(cacheKey());
+  await idbDelete(outboxKey());
 }
 
 // Back-compat aliases (previous store imports)

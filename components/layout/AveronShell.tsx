@@ -217,6 +217,8 @@ export function AveronShell({
 }: AveronShellProps) {
   const {
     state,
+    sessionUser,
+    signOut,
     setActiveMemberId,
     setActiveOrganizationId,
     setActiveEventId,
@@ -659,6 +661,11 @@ export function AveronShell({
                   {state.organizations.map((org) => (
                     <option key={org.id} value={org.id}>
                       {org.name}
+                      {org.ownerMemberId && org.ownerMemberId === state.activeMemberId
+                        ? locale === 'fr'
+                          ? ' — Propriétaire'
+                          : ' — Owner'
+                        : ''}
                     </option>
                   ))}
                 </select>
@@ -687,7 +694,24 @@ export function AveronShell({
                 />
               </div>
 
-              {/* Actor Switcher (demo identity until auth lands — the server re-derives the role) */}
+              {/* Session identity (P1) takes precedence over the demo actor picker */}
+              {sessionUser ? (
+                <div className="flex items-center gap-2">
+                  <span
+                    className="inline-flex min-h-[44px] max-w-[210px] items-center truncate rounded-[var(--radius-control)] border border-emerald-500/30 bg-white px-3 text-[13px] font-semibold text-slate-900 dark:border-emerald-500/40 dark:bg-slate-900 dark:text-white"
+                    title={sessionUser.email ?? undefined}
+                  >
+                    {sessionUser.email ?? sessionUser.id}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={signOut}
+                    className="inline-flex min-h-[44px] items-center rounded-[var(--radius-control)] border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                  >
+                    {locale === 'fr' ? 'Se déconnecter' : 'Sign out'}
+                  </button>
+                </div>
+              ) : (
               <div className="relative">
                 <select
                   aria-label={locale === 'fr' ? 'Agir en tant que' : 'Acting as'}
@@ -712,6 +736,7 @@ export function AveronShell({
                   aria-hidden="true"
                 />
               </div>
+              )}
 
               {/* Setup / Onboarding Launcher */}
               {onOpenOnboarding && (

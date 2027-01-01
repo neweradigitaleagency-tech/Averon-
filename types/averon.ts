@@ -22,6 +22,8 @@ export type EventStatus = 'Draft' | 'Active' | 'Closure Proposed' | 'Closed';
 export interface OrganizationRecord {
   id: string;
   name: string;
+  /** Single source of truth for ownership (P1/ADR-001); membership role mirrors it. */
+  ownerMemberId?: string;
 }
 
 export type StaffAssignmentCategory =

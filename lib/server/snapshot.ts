@@ -16,6 +16,7 @@ import type {
   TeamMember,
 } from '@/types/averon';
 import { createInitialAveronState } from '@/lib/seed-data';
+import { forbidden } from '@/lib/server/http';
 
 type Row = Record<string, unknown>;
 const s = (r: Row, k: string) => (typeof r[k] === 'string' ? (r[k] as string) : r[k] == null ? '' : String(r[k]));
@@ -30,6 +31,10 @@ export interface SnapshotParams {
   actorId?: string | null;
   organizationId?: string | null;
   eventId?: string | null;
+  /** Verified-session member id (P1). When set, it wins over actorId and scopes visibility. */
+  sessionActorId?: string | null;
+  /** Demo mode only (ALLOW_DEMO_ACTOR): permits the legacy owner-privileged fallback view. */
+  demoMode?: boolean;
 }
 
 export interface SnapshotPayload {
@@ -81,13 +86,41 @@ function emptyState(): AveronState {
  * Actor-aware redactions: bartenders never receive product prices.
  */
 export async function buildSnapshot(db: SupabaseClient, params: SnapshotParams): Promise<SnapshotPayload> {
-  const orgs = await all(db, 'organizations', (q) => q.order('created_at', { ascending: true }));
+  const orgsAll = await all(db, 'organizations', (q) => q.order('created_at', { ascending: true }));
   // Legacy-blueprint projects have `organizations` but not `app_members`:
   // treat that as "schema not migrated yet" so clients stay in demo fallback.
   const probe = await db.from('app_members').select('id').limit(1);
   if (probe.error) throw probe.error;
-  if (orgs.length === 0) return { ready: true, empty: true, state: emptyState() };
 
+  // P1 session scoping: a verified session only ever sees its own organizations.
+  let orgs = orgsAll;
+  if (params.sessionActorId) {
+    const { data: myMemberships, error: scopeError } = await db
+      .from('organization_memberships')
+      .select('organization_id')
+      .eq('member_id', params.sessionActorId);
+    if (scopeError) throw scopeError;
+    const scope = new Set(((myMemberships ?? []) as Row[]).map((r) => s(r, 'organization_id')));
+    orgs = orgsAll.filter((o) => scope.has(s(o, 'id')));
+    if (orgs.length === 0) {
+      const { data: me } = await db.from('app_members').select('*').eq('id', params.sessionActorId).maybeSingle();
+      const empty = emptyState();
+      return {
+        ready: true,
+        empty: true,
+        state: {
+          ...empty,
+          activeMemberId: params.sessionActorId,
+          activeRole: me ? (s(me as Row, 'role') as Role) : 'owner',
+        },
+      };
+    }
+  } else if (orgs.length === 0) {
+    return { ready: true, empty: true, state: emptyState() };
+  }
+
+  // In session mode a requested org outside the caller's scope falls back to
+  // their first scoped org (never another tenant's data, never an error leak).
   const orgId =
     params.organizationId && orgs.some((o) => s(o, 'id') === params.organizationId)
       ? params.organizationId
@@ -103,14 +136,20 @@ export async function buildSnapshot(db: SupabaseClient, params: SnapshotParams):
   const orgRoleByMember = new Map(memberships.map((m) => [s(m, 'member_id'), s(m, 'role') as Role]));
   const memberName = (id: string) => s(memberById.get(id) ?? {}, 'full_name') || id;
 
-  const actorRow = params.actorId ? memberById.get(params.actorId) : undefined;
+  const effectiveActorId = params.sessionActorId ?? params.actorId;
+  const actorRow = effectiveActorId ? memberById.get(effectiveActorId) : undefined;
   const actorId = actorRow ? s(actorRow, 'id') : undefined;
-  const actorRole: Role =
-    (actorId && orgRoleByMember.get(actorId)) ||
-    (actorRow ? (s(actorRow, 'role') as Role) : undefined) ||
-    (members.find((m) => orgRoleByMember.get(s(m, 'id')) === 'owner')
+  let actorRole: Role;
+  if (actorRow && actorId) {
+    actorRole = orgRoleByMember.get(actorId) ?? (s(actorRow, 'role') as Role);
+  } else if (params.demoMode) {
+    // Legacy demo fallback (ALLOW_DEMO_ACTOR only): unknown actor sees an owner view.
+    actorRole = members.find((m) => orgRoleByMember.get(s(m, 'id')) === 'owner')
       ? 'owner'
-      : ((orgRoleByMember.get(s(members[0], 'id')) as Role) ?? 'staff'));
+      : ((orgRoleByMember.get(s(members[0], 'id')) as Role) ?? 'staff');
+  } else {
+    throw forbidden('actor is not a member of this organization');
+  }
 
   const events = await all(db, 'events', (q) => q.eq('organization_id', orgId).order('created_at'));
   const eventIds = events.map((e) => s(e, 'id'));
@@ -546,7 +585,11 @@ export async function buildSnapshot(db: SupabaseClient, params: SnapshotParams):
   const state: AveronState = {
     activeRole: actorRole,
     activeOrganizationId: orgId,
-    organizations: orgs.map((o) => ({ id: s(o, 'id'), name: s(o, 'name') })),
+    organizations: orgs.map((o) => ({
+      id: s(o, 'id'),
+      name: s(o, 'name'),
+      ownerMemberId: s(o, 'owner_member_id') || undefined,
+    })),
     activeMemberId: actorId,
     activeEventId,
     events: events.map(

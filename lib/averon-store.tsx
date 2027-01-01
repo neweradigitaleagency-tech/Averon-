@@ -40,7 +40,8 @@ import {
 } from '@/types/averon';
 import { createInitialAveronState } from '@/lib/seed-data';
 import { persistLocale, resolveInitialLocale, type Locale } from '@/lib/i18n';
-import { clearLocalData, loadCache, loadOutbox, saveCache, saveOutbox, type OutboxRecord } from '@/lib/offline-sync';
+import { clearLocalData, loadCache, loadOutbox, saveCache, saveOutbox, setOfflineScope, type OutboxRecord } from '@/lib/offline-sync';
+import { createClient as createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { canStaffModifyTask, hasPermission } from '@/lib/rbac';
 
 export interface ToastMessage {
@@ -89,6 +90,9 @@ interface AveronContextValue {
   syncNow: () => void;
   resetDemoData: () => void;
   bootstrapOrganization: (input: BootstrapOrganizationInput) => Promise<boolean>;
+  sessionUser: { id: string; email: string | null } | null;
+  signOut: () => void;
+  transferOwnership: (organizationId: string, targetMemberId: string) => void;
 
   setActiveRole: (role: Role) => void;
   setActiveMemberId: (memberId: string) => void;
@@ -235,6 +239,13 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [pendingDeepLink, setPendingDeepLink] = useState<DeepLinkTarget | null>(null);
   const [locale, setLocale] = useState<Locale>(() => resolveInitialLocale());
+  const [sessionUser, setSessionUser] = useState<{ id: string; email: string | null } | null>(null);
+  const sessionUserRef = useRef<{ id: string; email: string | null } | null>(null);
+  const browserSupabaseRef = useRef<ReturnType<typeof createBrowserSupabaseClient> | null>(null);
+  const getBrowserSupabase = useCallback(() => {
+    if (!browserSupabaseRef.current) browserSupabaseRef.current = createBrowserSupabaseClient();
+    return browserSupabaseRef.current;
+  }, []);
 
   const browserOnline = useSyncExternalStore(subscribeOnline, getOnlineSnapshot, getServerOnlineSnapshot);
   const channelRef = useRef<BroadcastChannel | null>(null);
@@ -298,7 +309,10 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
     async (overrides?: { actorId?: string | null; organizationId?: string | null; eventId?: string | null }): Promise<boolean> => {
       try {
         const params = new URLSearchParams();
-        const actorId = overrides?.actorId ?? (typeof window !== 'undefined' ? window.localStorage.getItem(ACTOR_KEY) : null) ?? stateRef.current.activeMemberId ?? currentActorId();
+        // P1: with a verified session the server derives the actor — never send a client-claimed actorId.
+        const actorId = sessionUserRef.current
+          ? null
+          : (overrides?.actorId ?? (typeof window !== 'undefined' ? window.localStorage.getItem(ACTOR_KEY) : null) ?? stateRef.current.activeMemberId ?? currentActorId());
         const orgId = overrides?.organizationId ?? (typeof window !== 'undefined' ? window.localStorage.getItem(ORG_KEY) : null) ?? stateRef.current.activeOrganizationId;
         const eventId = overrides?.eventId ?? (typeof window !== 'undefined' ? window.localStorage.getItem(EVENT_KEY) : null) ?? stateRef.current.activeEventId;
         if (actorId) params.set('actorId', actorId);
@@ -502,6 +516,43 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // P1 session tracking: scope offline stores per auth user, reload scoped data on change.
+  useEffect(() => {
+    let sb: ReturnType<typeof createBrowserSupabaseClient>;
+    try {
+      sb = getBrowserSupabase();
+    } catch {
+      return;
+    }
+    let cancelled = false;
+    const applyUser = (user: { id: string; email?: string | null } | null) => {
+      const next = user ? { id: user.id, email: user.email ?? null } : null;
+      sessionUserRef.current = next;
+      setSessionUser(next);
+      setOfflineScope(next?.id ?? 'demo');
+      void (async () => {
+        const [cached, outbox] = await Promise.all([loadCache(), loadOutbox()]);
+        if (cancelled) return;
+        outboxRef.current = outbox;
+        if (cached) setStateBoth({ ...cached, syncQueue: toSyncQueue(outbox) });
+        void fetchSnapshot();
+      })();
+    };
+    void sb.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!cancelled) applyUser(data.session?.user ?? null);
+      })
+      .catch(() => {});
+    const { data: sub } = sb.auth.onAuthStateChange((_event, session) => {
+      applyUser(session?.user ?? null);
+    });
+    return () => {
+      cancelled = true;
+      sub.subscription.unsubscribe();
+    };
+  }, [fetchSnapshot, getBrowserSupabase, setStateBoth]);
+
   useEffect(() => {
     const onOnline = () => {
       void flushOutbox().then(() => fetchSnapshot());
@@ -558,6 +609,26 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
     void flushOutbox().then(() => fetchSnapshot());
   }, [fetchSnapshot, flushOutbox]);
 
+  const signOut = useCallback(() => {
+    void (async () => {
+      try {
+        await clearLocalData(); // scoped to the outgoing user
+      } catch {
+        // ignore storage errors on sign-out
+      }
+      try {
+        await getBrowserSupabase().auth.signOut();
+      } catch {
+        // session may already be gone — continue local cleanup
+      }
+      outboxRef.current = [];
+      sessionUserRef.current = null;
+      setSessionUser(null);
+      setOfflineScope('demo');
+      if (typeof window !== 'undefined') window.location.href = '/login';
+    })();
+  }, [getBrowserSupabase]);
+
   const resetDemoData = useCallback(() => {
     if (backendReady) {
       toastError('Demo reset is disabled when connected to the server.');
@@ -593,6 +664,7 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
   // ----- navigation / actor -----
   const setActiveMemberId = useCallback(
     (memberId: string) => {
+      if (sessionUserRef.current) return; // session identity is fixed while signed in (P1)
       if (typeof window !== 'undefined') window.localStorage.setItem(ACTOR_KEY, memberId);
       applyLocal((prev) => {
         const m = prev.team.find((t) => t.id === memberId);
@@ -1142,6 +1214,28 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         events: prev.events.map((e) => (e.id === eventId ? { ...e, status: 'Active' as const } : e)),
       }));
+    },
+    [dispatch],
+  );
+
+  const transferOwnership = useCallback(
+    (organizationId: string, targetMemberId: string) => {
+      dispatch('transferOwnership', { organizationId, targetMemberId }, 'Transfer ownership', (prev) => {
+        const prevOwnerId = prev.organizations.find((o) => o.id === organizationId)?.ownerMemberId;
+        return {
+          ...prev,
+          organizations: prev.organizations.map((o) =>
+            o.id === organizationId ? { ...o, ownerMemberId: targetMemberId } : o,
+          ),
+          team: prev.team.map((m) =>
+            m.id === targetMemberId
+              ? { ...m, role: 'owner' as TeamMember['role'] }
+              : m.id === prevOwnerId
+                ? { ...m, role: 'manager' as TeamMember['role'] }
+                : m,
+          ),
+        };
+      });
     },
     [dispatch],
   );
@@ -1980,6 +2074,9 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
       syncNow,
       resetDemoData,
       bootstrapOrganization,
+      sessionUser,
+      signOut,
+      transferOwnership,
       setActiveRole,
       setActiveMemberId,
       setActiveOrganizationId,
@@ -2052,6 +2149,7 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
     [
       state, hydrated, backendReady, backendEmpty, browserOnline, effectiveOnline, isSyncing, simulateOffline,
       setSimulateOffline, toasts, dismissToast, pushToast, syncNow, resetDemoData, bootstrapOrganization,
+      sessionUser, signOut, transferOwnership,
       setActiveRole, setActiveMemberId, setActiveOrganizationId, setActiveEventId, createOrder, retryOrderPayment, confirmOrderPayment,
       requestOrderRefund, authorizeOrderRefund, cancelOrder, validateTicketPickup, openCashSession,
       recordCashMovement, closeCashSession, acceptOrder, startOrderPrep, markOrderReady, reportProductStock,

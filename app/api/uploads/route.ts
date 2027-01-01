@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceClient } from '@/lib/supabase/service';
+import { resolveSessionActor, demoModeEnabled } from '@/lib/server/session';
 import { badRequest, forbidden, reqString, reqUuid, toApiError } from '@/lib/server/http';
 
 export const dynamic = 'force-dynamic';
@@ -35,14 +36,19 @@ export async function POST(req: NextRequest) {
     if (approxBytes > maxMb * 1024 * 1024) throw badRequest(`file exceeds ${maxMb}MB limit`);
 
     const db = getServiceClient();
-    const { data: member, error } = await db
-      .from('app_members')
-      .select('id,account_status')
-      .eq('id', actorId)
-      .maybeSingle();
-    if (error) throw toApiError(error);
-    if (!member || (member as { account_status: string }).account_status === 'Suspended') {
-      throw forbidden('unknown or suspended member');
+    // P1: verified session actor wins; body actorId is demo-mode only.
+    const sessionActor = await resolveSessionActor(db);
+    if (!sessionActor) {
+      if (!demoModeEnabled()) throw forbidden('unauthorized: verified session required');
+      const { data: member, error } = await db
+        .from('app_members')
+        .select('id,account_status')
+        .eq('id', actorId)
+        .maybeSingle();
+      if (error) throw toApiError(error);
+      if (!member || (member as { account_status: string }).account_status === 'Suspended') {
+        throw forbidden('unknown or suspended member');
+      }
     }
     return NextResponse.json({ dataUrl: `data:${mimeType};base64,${dataBase64}` });
   } catch (err) {

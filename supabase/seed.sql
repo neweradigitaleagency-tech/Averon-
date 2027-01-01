@@ -25,6 +25,10 @@ values
   ('a0000000-0000-0000-0000-000000000006','11111111-1111-1111-1111-111111111111','staff')
 on conflict do nothing;
 
+update public.organizations
+set owner_member_id = 'a0000000-0000-0000-0000-000000000001'
+where id = '11111111-1111-1111-1111-111111111111';
+
 insert into public.events(id, organization_id, name, venue, date_label, status, target_revenue, description)
 values ('22222222-2222-2222-2222-222222222222','11111111-1111-1111-1111-111111111111',
   'AfroNation Night — Main Arena (Démo)', 'Dakar Arena', 'Démo', 'Active', 4500000,

@@ -33,8 +33,10 @@ export function isSchemaMissingError(err: unknown): boolean {
   return (
     e.code === '42P01' ||
     e.code === 'PGRST205' ||
+    e.code === 'PGRST202' ||
     e.status === 404 ||
     msg.includes('could not find the table') ||
+    msg.includes('could not find the function') ||
     msg.includes('does not exist') ||
     msg.includes('schema cache')
   );

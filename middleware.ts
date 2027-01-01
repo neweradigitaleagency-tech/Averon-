@@ -1,0 +1,41 @@
+import { createServerClient } from '@supabase/ssr';
+import { NextResponse, type NextRequest } from 'next/server';
+
+/**
+ * P1 session gate (defense in depth — API routes also verify the session
+ * actor server-side). Protects data APIs; /app routes join the matcher in P5.
+ * ALLOW_DEMO_ACTOR=true (local/trusted envs only) bypasses for demo flows.
+ * Public paths (marketing/auth pages, /api/health, OM callback) are not matched.
+ */
+export async function middleware(req: NextRequest) {
+  if (process.env.ALLOW_DEMO_ACTOR === 'true') return NextResponse.next();
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) return NextResponse.next();
+
+  let res = NextResponse.next({ request: req });
+  const supabase = createServerClient(url, key, {
+    cookies: {
+      getAll() {
+        return req.cookies.getAll();
+      },
+      setAll(cookiesToSet) {
+        cookiesToSet.forEach(({ name, value }) => req.cookies.set(name, value));
+        res = NextResponse.next({ request: req });
+        cookiesToSet.forEach(({ name, value, options }) => res.cookies.set(name, value, options));
+      },
+    },
+  });
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: 'unauthorized: verified session required' }, { status: 401 });
+  }
+  return res;
+}
+
+export const config = {
+  matcher: ['/api/state', '/api/ops', '/api/uploads', '/app/:path*'],
+};

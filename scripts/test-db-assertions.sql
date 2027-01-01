@@ -394,4 +394,75 @@ begin
   raise notice 'PASS 11 RLS cross-tenant isolation';
 end $$;
 
+-- 12. P1 identity boundary: ownership transfer, actor mismatch, no global-role fallback, member linking.
+do $$
+declare
+  v_org uuid := '11111111-1111-1111-1111-111111111111';
+  v_event uuid := '22222222-2222-2222-2222-222222222222';
+  v_owner uuid := 'a0000000-0000-0000-0000-000000000001';
+  v_manager uuid := 'a0000000-0000-0000-0000-000000000002';
+  v_cashier uuid := 'a0000000-0000-0000-0000-000000000003';
+  v_rogue uuid := 'c0000000-0000-0000-0000-000000000099';
+  v_cashier_auth uuid := 'b0000000-0000-0000-0000-000000000003';
+  v_mojito uuid := '44444444-4444-4444-4444-444444444441';
+  v_owner_col uuid; v_role text; v_linked uuid; v_linked2 uuid;
+begin
+  -- Section 11 leaves a session-level auth setting behind: clear it so the
+  -- rogue-fallback check below runs as the service/supersuser identity.
+  perform set_config('averon.actor_auth_id', '', false);
+  -- ownership column backfilled from oldest owner membership (seed owner)
+  select owner_member_id into v_owner_col from public.organizations where id = v_org;
+  if v_owner_col is distinct from v_owner then raise exception 'ASSERT 12a owner_member_id=% expected seed owner', v_owner_col; end if;
+
+  -- rogue member: global role=owner but NO memberships must NOT pass role gates (fallback removed)
+  insert into public.app_members(id, full_name, email, role) values (v_rogue, 'Rogue Owner', 'rogue@test.invalid', 'owner')
+    on conflict (id) do nothing;
+  begin
+    perform public.create_order(v_rogue, gen_random_uuid(), v_event,
+      jsonb_build_array(jsonb_build_object('product_id', v_mojito, 'qty', 1)), 0, null, 'Cash', null, null);
+    raise exception 'ASSERT 12b rogue global-owner unexpectedly passed role gate';
+  exception when others then
+    if sqlerrm not like '%cannot perform this action%' then raise; end if;
+  end;
+
+  -- actor mismatch: authenticated session (cashier) claiming another actor id
+  update public.app_members set auth_user_id = v_cashier_auth where id = v_cashier;
+  perform set_config('averon.actor_auth_id', v_cashier_auth::text, false);
+  set local role authenticated;
+  begin
+    perform public.create_order(v_owner, gen_random_uuid(), v_event,
+      jsonb_build_array(jsonb_build_object('product_id', v_mojito, 'qty', 1)), 0, null, 'Cash', null, null);
+    raise exception 'ASSERT 12c actor mismatch unexpectedly succeeded';
+  exception when others then
+    if sqlerrm not like '%actor mismatch%' then raise; end if;
+  end;
+  reset role;
+  perform set_config('averon.actor_auth_id', '', false);
+
+  -- ownership transfer: owner -> manager, then non-owner attempt fails, then transfer back
+  perform public.transfer_ownership(v_owner, v_org, v_manager);
+  select owner_member_id into v_owner_col from public.organizations where id = v_org;
+  if v_owner_col is distinct from v_manager then raise exception 'ASSERT 12d owner_member_id=% expected manager after transfer', v_owner_col; end if;
+  select role::text into v_role from public.organization_memberships where organization_id = v_org and member_id = v_owner;
+  if v_role <> 'manager' then raise exception 'ASSERT 12e previous owner role=% expected manager', v_role; end if;
+  select role::text into v_role from public.organization_memberships where organization_id = v_org and member_id = v_manager;
+  if v_role <> 'owner' then raise exception 'ASSERT 12f new owner role=% expected owner', v_role; end if;
+  begin
+    perform public.transfer_ownership(v_cashier, v_org, v_cashier);
+    raise exception 'ASSERT 12g non-owner transfer unexpectedly succeeded';
+  exception when others then
+    if sqlerrm not like '%only the current organization owner%' then raise; end if;
+  end;
+  perform public.transfer_ownership(v_manager, v_org, v_owner);
+  select owner_member_id into v_owner_col from public.organizations where id = v_org;
+  if v_owner_col is distinct from v_owner then raise exception 'ASSERT 12h transfer-back failed'; end if;
+
+  -- identity linking helper: creates once, idempotent afterwards
+  v_linked := public.link_member_for_auth_user('b0000000-0000-0000-0000-000000000077', 'newlink@test.invalid', 'New Link');
+  v_linked2 := public.link_member_for_auth_user('b0000000-0000-0000-0000-000000000077', 'newlink@test.invalid', 'New Link');
+  if v_linked is null or v_linked2 <> v_linked then raise exception 'ASSERT 12i linking not idempotent'; end if;
+
+  raise notice 'PASS 12 P1 identity boundary (ownership, actor mismatch, no fallback, linking)';
+end $$;
+
 select 'ALL DB ASSERTIONS PASSED' as result;
