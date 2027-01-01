@@ -649,43 +649,70 @@ export function AveronShell({
 
             {/* Right Controls: Org Switcher, Event Switcher, Actor Switcher, Offline Toggle, Dark Mode, PWA Install */}
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {state.organizations.length > 1 && (
-                <select
-                  aria-label={locale === 'fr' ? 'Organisation active' : 'Active organization'}
-                  value={state.activeOrganizationId}
-                  onChange={(e) => setActiveOrganizationId(e.target.value)}
-                  className="min-h-[44px] rounded-[var(--radius-control)] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 max-w-[180px]"
-                >
-                  {state.organizations.map((org) => (
-                    <option key={org.id} value={org.id}>
-                      {org.name}
-                      {org.ownerMemberId && org.ownerMemberId === state.activeMemberId
-                        ? locale === 'fr'
-                          ? ' — Propriétaire'
-                          : ' — Owner'
-                        : ''}
-                    </option>
-                  ))}
-                </select>
-              )}
+              {(() => {
+                const uniqueOrgs = Array.from(
+                  new Map(state.organizations.map((o) => [o.id, o])).values(),
+                );
+                if (uniqueOrgs.length === 0) return null;
+                return (
+                  <select
+                    aria-label={locale === 'fr' ? 'Organisation active' : 'Active organization'}
+                    value={state.activeOrganizationId}
+                    onChange={(e) => setActiveOrganizationId(e.target.value)}
+                    className="min-h-[44px] rounded-[var(--radius-control)] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 max-w-[180px]"
+                  >
+                    {uniqueOrgs.map((org) => (
+                      <option key={org.id} value={org.id}>
+                        {org.name}
+                      </option>
+                    ))}
+                  </select>
+                );
+              })()}
               {/* Event Selector */}
               <div className="relative hidden sm:block">
                 <Calendar
                   className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
                   aria-hidden="true"
                 />
-                <select
-                  aria-label={t.shell.selectActiveEvent}
-                  value={state.activeEventId}
-                  onChange={(e) => setActiveEventId(e.target.value)}
-                  className="min-h-[44px] appearance-none rounded-[var(--radius-control)] border border-slate-200 bg-white pl-8 pr-8 text-[13px] font-medium text-slate-700 transition-colors hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 max-w-[190px] truncate"
-                >
-                  {state.events.map((evt) => (
-                    <option key={evt.id} value={evt.id}>
-                      {evt.name}
-                    </option>
-                  ))}
-                </select>
+                {(() => {
+                  const uniqueEvents = Array.from(
+                    new Map(state.events.map((evt) => [evt.id, evt])).values(),
+                  );
+                  const canCreateEvent =
+                    Boolean(state.activeOrganizationId) &&
+                    (state.activeRole === 'owner' || state.activeRole === 'manager');
+                  return (
+                    <select
+                      aria-label={t.shell.selectActiveEvent}
+                      value={state.activeEventId}
+                      onChange={(e) => {
+                        if (e.target.value === '__create_new_event__') {
+                          handleSelectTab('events');
+                          return;
+                        }
+                        setActiveEventId(e.target.value);
+                      }}
+                      className="min-h-[44px] appearance-none rounded-[var(--radius-control)] border border-slate-200 bg-white pl-8 pr-8 text-[13px] font-medium text-slate-700 transition-colors hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 max-w-[190px] truncate"
+                    >
+                      {uniqueEvents.length === 0 && (
+                        <option value="" disabled>
+                          {locale === 'fr' ? 'Aucun événement' : 'No events'}
+                        </option>
+                      )}
+                      {uniqueEvents.map((evt) => (
+                        <option key={evt.id} value={evt.id}>
+                          {evt.name}
+                        </option>
+                      ))}
+                      {canCreateEvent && (
+                        <option value="__create_new_event__">
+                          {locale === 'fr' ? '+ Créer un événement' : '+ Create new event'}
+                        </option>
+                      )}
+                    </select>
+                  );
+                })()}
                 <ChevronDown
                   className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
                   aria-hidden="true"
