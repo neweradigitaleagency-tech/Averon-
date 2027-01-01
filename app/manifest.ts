@@ -2,12 +2,12 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    id: '/',
+    id: '/app',
     name: 'Averon — Event & Team Productivity',
     short_name: 'Averon',
     description:
       'Real-time offline-first operations dashboard for event owners, managers, cashiers, bartenders, and staff.',
-    start_url: '/',
+    start_url: '/app',
     scope: '/',
     display: 'standalone',
     background_color: '#f5f6f8',

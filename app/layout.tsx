@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Plus_Jakarta_Sans, DM_Sans, JetBrains_Mono } from 'next/font/google';
+import { cookies } from 'next/headers';
+import { isLocale } from '@/lib/i18n';
 import './globals.css';
 
 const jakarta = Plus_Jakarta_Sans({
@@ -68,10 +70,12 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const savedLocale = (await cookies()).get('averon_locale')?.value;
+  const lang = isLocale(savedLocale) ? savedLocale : 'en';
   return (
     <html
-      lang="en"
+      lang={lang}
       suppressHydrationWarning
       className={`${jakarta.variable} ${dmSans.variable} ${jetbrains.variable}`}
     >

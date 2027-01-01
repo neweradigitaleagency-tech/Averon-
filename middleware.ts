@@ -31,11 +31,19 @@ export async function middleware(req: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
+    // Page routes redirect to login (preserving destination); APIs answer 401 JSON.
+    if (req.nextUrl.pathname.startsWith('/app')) {
+      const url = req.nextUrl.clone();
+      url.pathname = '/login';
+      url.search = '';
+      url.searchParams.set('next', req.nextUrl.pathname);
+      return NextResponse.redirect(url);
+    }
     return NextResponse.json({ error: 'unauthorized: verified session required' }, { status: 401 });
   }
   return res;
 }
 
 export const config = {
-  matcher: ['/api/state', '/api/ops', '/api/uploads', '/app/:path*'],
+  matcher: ['/api/state', '/api/ops', '/api/uploads', '/app', '/app/:path*'],
 };
