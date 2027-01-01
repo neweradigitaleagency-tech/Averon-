@@ -112,7 +112,7 @@ export async function buildSnapshot(db: SupabaseClient, params: SnapshotParams):
         state: {
           ...empty,
           activeMemberId: params.sessionActorId,
-          activeRole: me ? (s(me as Row, 'role') as Role) : 'owner',
+          activeRole: 'owner',
         },
       };
     }
@@ -644,25 +644,36 @@ export async function buildSnapshot(db: SupabaseClient, params: SnapshotParams):
   const state: AveronState = {
     activeRole: actorRole,
     activeOrganizationId: orgId,
-    organizations: orgs.map((o) => ({
-      id: s(o, 'id'),
-      name: s(o, 'name'),
-      ownerMemberId: s(o, 'owner_member_id') || undefined,
-      organizationType: s(o, 'organization_type') || undefined,
-      country: s(o, 'country') || undefined,
-      contactEmail: s(o, 'contact_email') || undefined,
-      contactPhone: s(o, 'contact_phone') || undefined,
-      timezone: s(o, 'timezone') || undefined,
-      onboardingCompletedAt: s(o, 'onboarding_completed_at') || undefined,
-    })),
+    organizations: Array.from(
+      new Map(
+        orgs.map((o) => [
+          s(o, 'id'),
+          {
+            id: s(o, 'id'),
+            name: s(o, 'name'),
+            ownerMemberId: s(o, 'owner_member_id') || undefined,
+            organizationType: s(o, 'organization_type') || undefined,
+            country: s(o, 'country') || undefined,
+            contactEmail: s(o, 'contact_email') || undefined,
+            contactPhone: s(o, 'contact_phone') || undefined,
+            timezone: s(o, 'timezone') || undefined,
+            onboardingCompletedAt: s(o, 'onboarding_completed_at') || undefined,
+          },
+        ]),
+      ).values(),
+    ),
     activeMemberId: actorId,
     activeEventId,
-    events: events.map(
-      (e): EventRecord => ({
-        id: s(e, 'id'),
-        organizationName: orgNameById.get(s(e, 'organization_id')),
-        name: s(e, 'name'),
-        venue: s(e, 'venue'),
+    events: Array.from(
+      new Map(
+        events.map(
+          (e): [string, EventRecord] => [
+            s(e, 'id'),
+            {
+              id: s(e, 'id'),
+              organizationName: orgNameById.get(s(e, 'organization_id')),
+              name: s(e, 'name'),
+              venue: s(e, 'venue'),
         dateLabel: s(e, 'date_label'),
         status: s(e, 'status') as EventRecord['status'],
         proposedBy: s(e, 'proposed_by') ? memberName(s(e, 'proposed_by')) : undefined,
@@ -675,7 +686,10 @@ export async function buildSnapshot(db: SupabaseClient, params: SnapshotParams):
         zones: arr(e.zones),
         contacts: arr(e.contacts),
         guidelines: arr<string>(e.guidelines),
-      }),
+            },
+          ],
+        ),
+      ).values(),
     ),
     bars: bars.map((bar) => ({
       id: s(bar, 'id'),

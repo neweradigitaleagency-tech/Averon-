@@ -238,40 +238,30 @@ function dateString(v: unknown, field: string, required = true): string | null {
 
 const escapeHtml = (v: string) => v.replace(/[<>&"]/g, '');
 
-/** Send an invitation email via Resend. Requires RESEND_API_KEY (+ verified sender domain). */
-async function sendInvitationEmail(input: {
-  to: string;
-  organizationName: string;
-  inviterName: string;
-  token: string;
-  appUrl: string;
-  lang: 'en' | 'fr';
-}): Promise<void> {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) throw badRequest('RESEND_API_KEY is not configured on the server');
-  const fromEmail = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
-  const fromName = process.env.RESEND_FROM_NAME || 'Averon';
-  const link = `${input.appUrl.replace(/\/+$/, '')}/join?token=${input.token}`;
-  const fr = input.lang === 'fr';
-  const subject = fr
-    ? `${input.inviterName} vous invite à rejoindre ${input.organizationName} sur Averon`
-    : `${input.inviterName} invited you to join ${input.organizationName} on Averon`;
-  const text = fr
-    ? `${input.inviterName} vous invite à rejoindre « ${input.organizationName} » sur Averon.\n\nCréez votre compte (ou connectez-vous) avec l'adresse ${input.to}, puis acceptez l'invitation :\n${link}\n\nCe lien expire dans 7 jours.`
-    : `${input.inviterName} invited you to join "${input.organizationName}" on Averon.\n\nCreate your account (or sign in) with ${input.to}, then accept the invitation:\n${link}\n\nThis link expires in 7 days.`;
-  const html = `<p>${escapeHtml(fr ? `${input.inviterName} vous invite à rejoindre` : `${input.inviterName} invited you to join`)} <strong>${escapeHtml(input.organizationName)}</strong> ${fr ? 'sur Averon' : 'on Averon'}.</p><p><a href="${link}">${fr ? 'Accepter l\'invitation' : 'Accept the invitation'}</a></p><p>${fr ? 'Ce lien expire dans 7 jours.' : 'This link expires in 7 days.'}</p>`;
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: `${fromName} <${fromEmail}>`,
-      to: [input.to],
-      subject,
-      text,
-      html,
-    }),
+/** Send an invitation email via Supabase Auth Admin API (service-role). */
+async function sendInvitationEmail(
+  db: SupabaseClient,
+  input: {
+    to: string;
+    organizationName: string;
+    inviterName: string;
+    token: string;
+    appUrl: string;
+    lang: 'en' | 'fr';
+  },
+): Promise<void> {
+  const redirectTo = `${input.appUrl.replace(/\/+$/, '')}/join?token=${input.token}`;
+  const { error } = await db.auth.admin.inviteUserByEmail(input.to, {
+    redirectTo,
+    data: {
+      organization_name: input.organizationName,
+      inviter_name: input.inviterName,
+      lang: input.lang,
+    },
   });
-  if (!res.ok) throw new ApiError(502, `Invitation email failed (${res.status})`, 'email_failed');
+  if (error) {
+    throw new ApiError(502, `Invitation email failed: ${error.message}`, 'email_failed');
+  }
 }
 
 export async function dispatchOperation(
@@ -625,7 +615,6 @@ export async function dispatchOperation(
       }
       const appUrl = optString(p.appUrl, 300);
       if (!appUrl || !/^https?:\/\//.test(appUrl)) throw badRequest('appUrl is required');
-      if (!process.env.RESEND_API_KEY) throw badRequest('RESEND_API_KEY is not configured on the server');
       const org = await one(db, 'organizations', orgId);
       const token = randomBytes(32).toString('hex');
       const tokenHash = createHash('sha256').update(token).digest('hex');
@@ -638,7 +627,7 @@ export async function dispatchOperation(
         token_hash: tokenHash,
         invited_by: actor.id,
       });
-      await sendInvitationEmail({
+      await sendInvitationEmail(db, {
         to: email,
         organizationName: str(org, 'name'),
         inviterName: actor.name,
@@ -710,7 +699,6 @@ export async function dispatchOperation(
       if (invitation.accepted_at) throw conflict('invitation already accepted');
       const appUrl = optString(p.appUrl, 300);
       if (!appUrl || !/^https?:\/\//.test(appUrl)) throw badRequest('appUrl is required');
-      if (!process.env.RESEND_API_KEY) throw badRequest('RESEND_API_KEY is not configured on the server');
       const org = await one(db, 'organizations', orgId);
       const token = randomBytes(32).toString('hex');
       const tokenHash = createHash('sha256').update(token).digest('hex');
@@ -720,7 +708,7 @@ export async function dispatchOperation(
         expires_at: expiresAt,
         revoked_at: null,
       });
-      await sendInvitationEmail({
+      await sendInvitationEmail(db, {
         to: str(invitation, 'email'),
         organizationName: str(org, 'name'),
         inviterName: actor.name,
