@@ -13,10 +13,9 @@ import {
   RoleSettingsView,
   UnifiedProfileView,
 } from '@/components/shared/ProfileAndSettingsViews';
-import { AnimatePresence } from 'motion/react';
 import { COPY } from '@/lib/i18n';
 import { AveronLogo } from '@/components/brand/AveronLogo';
-import { RoleOnboardingFlow } from '@/components/onboarding/RoleOnboardingFlow';
+import { useRouter } from 'next/navigation';
 import { ServiceWorkerRegister } from '@/components/pwa/ServiceWorkerRegister';
 import { Role } from '@/types/averon';
 
@@ -44,14 +43,26 @@ const getDarkSnapshot = () =>
 const getServerDarkSnapshot = () => false;
 
 function AveronWorkspaceRouter() {
+  const router = useRouter();
   const { state, hydrated, pendingDeepLink, locale, sessionUser, backendError, signOut, syncNow } = useAveron();
   const [tabByRole, setTabByRole] = useState<Record<Role, string>>(DEFAULT_TAB_BY_ROLE);
-  const [onboardingOpen, setOnboardingOpen] = useState(false);
   const isDark = useSyncExternalStore(
     subscribeDarkClass,
     getDarkSnapshot,
     getServerDarkSnapshot
   );
+
+  const activeMember = state.team.find((m) => m.id === state.activeMemberId);
+  useEffect(() => {
+    if (
+      hydrated &&
+      sessionUser &&
+      activeMember?.onboardingStatus &&
+      activeMember.onboardingStatus !== 'completed'
+    ) {
+      router.replace('/app/onboarding');
+    }
+  }, [hydrated, sessionUser, activeMember?.onboardingStatus, router]);
 
   const activeTab = tabByRole[state.activeRole] || DEFAULT_TAB_BY_ROLE[state.activeRole];
   const setActiveTab = (tab: string) => {
@@ -187,7 +198,7 @@ function AveronWorkspaceRouter() {
       return (
         <RoleSettingsView
           onApplyThemeMode={applyThemeMode}
-          onOpenOnboarding={() => setOnboardingOpen(true)}
+          onOpenOnboarding={() => router.push('/app/onboarding')}
         />
       );
 
@@ -222,20 +233,6 @@ function AveronWorkspaceRouter() {
       >
         {renderContent()}
       </AveronShell>
-
-      <AnimatePresence>
-        {onboardingOpen && (
-          <RoleOnboardingFlow
-            key={`onboarding-${state.activeRole}`}
-            initialRole={state.activeRole}
-            onClose={() => setOnboardingOpen(false)}
-            onComplete={(completedRole, destinationTab) => {
-              setTabByRole((prev) => ({ ...prev, [completedRole]: destinationTab }));
-              setOnboardingOpen(false);
-            }}
-          />
-        )}
-      </AnimatePresence>
     </>
   );
 }
