@@ -114,14 +114,24 @@ export function OwnerWorkspace({
     const om = completedOrders
       .filter((o) => o.paymentMethod === 'Orange Money')
       .reduce((s, o) => s + o.total, 0);
+    const wave = completedOrders
+      .filter((o) => o.paymentMethod === 'Wave')
+      .reduce((s, o) => s + o.total, 0);
+    const mtn = completedOrders
+      .filter((o) => o.paymentMethod === 'MTN Money')
+      .reduce((s, o) => s + o.total, 0);
     const discounts = completedOrders.reduce((s, o) => s + o.discountAmount, 0);
-    const sum = Math.max(1, cash + om);
+    const sum = Math.max(1, cash + om + wave + mtn);
     return {
       cash,
       om,
+      wave,
+      mtn,
       discounts,
       cashPct: Math.round((cash / sum) * 100),
       omPct: Math.round((om / sum) * 100),
+      wavePct: Math.round((wave / sum) * 100),
+      mtnPct: Math.round((mtn / sum) * 100),
     };
   }, [completedOrders]);
 
@@ -322,6 +332,8 @@ export function OwnerWorkspace({
               summaryMetrics={[
                 { label: tx.cashSales, value: formatFCFA(paymentMix.cash) },
                 { label: 'Orange Money', value: formatFCFA(paymentMix.om) },
+                { label: 'Wave', value: formatFCFA(paymentMix.wave) },
+                { label: 'MTN Money', value: formatFCFA(paymentMix.mtn) },
                 { label: tx.discounts, value: formatFCFA(paymentMix.discounts) },
               ]}
               channels={[
@@ -336,6 +348,18 @@ export function OwnerWorkspace({
                   valueLabel: `${paymentMix.cashPct}%`,
                   sharePercent: paymentMix.cashPct,
                   colorClass: 'bg-emerald-500',
+                },
+                {
+                  label: 'Wave',
+                  valueLabel: `${paymentMix.wavePct}%`,
+                  sharePercent: paymentMix.wavePct,
+                  colorClass: 'bg-sky-500',
+                },
+                {
+                  label: 'MTN Money',
+                  valueLabel: `${paymentMix.mtnPct}%`,
+                  sharePercent: paymentMix.mtnPct,
+                  colorClass: 'bg-yellow-400',
                 },
                 {
                   label: tx.refundedVoid,

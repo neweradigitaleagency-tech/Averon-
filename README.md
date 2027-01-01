@@ -12,7 +12,7 @@ Averon enforces clear separation of responsibilities across five operational rol
 | :--- | :--- | :--- |
 | **Owner** | Organization & event configuration, bar setup, team & role assignments, product catalog & pricing, global sales ledger, high-value stock approvals, final event closure (`Confirm Closure`), CSV export. | Full organizational visibility. |
 | **Event Manager** | Live floor & team supervision, bar status monitoring, refund authorization, routine stock adjustment validation, operational incident logging, and proposing event closure (`Propose Closure`). | Cannot finalize event closure without Owner confirmation. |
-| **Cashier** | Personal shift Dashboard (revenue, payment split, alerts), interactive POS (Cash, Orange Money with provider reference, authorized discounts, receipt generation & auto-dispatch to bar — one ticket per bar), Transactions history, Cash Register (open float, dual-controlled cash in/out, theoretical vs. counted reconciliation & variance tracking), and immutable Cash History. | Cannot modify closed cash sessions or access global org finances; refunds require Manager/Owner authorization; catalog is read-only. |
+| **Cashier** | Personal shift Dashboard (revenue, payment split, alerts), interactive POS (Cash, Orange Money, Wave and MTN Money — non-cash rails are buttons only: the cashier enters the reference they were shown and confirms; no provider integration yet, authorized discounts, receipt generation & auto-dispatch to bar — one ticket per bar), Transactions history, Cash Register (open float, dual-controlled cash in/out, theoretical vs. counted reconciliation & variance tracking), and immutable Cash History. | Cannot modify closed cash sessions or access global org finances; refunds require Manager/Owner authorization; catalog is read-only. |
 | **Bartender** | Real-time 4-stage Bar Preparation Queue (`Incoming` → `Accepted` → `Preparing` → `Ready`) with live wait timers, bar inventory controls, out-of-stock (`Rupture`) reporting, stock adjustment proposals, and Prepared History. | Strictly isolated from selling prices, revenue figures, and financial analytics. |
 | **Staff** | Ticket pickup verification (`#AV-...`), floor & restock runner task queue, and personal shift summary. | Limited to assigned floor tasks and pickup validation. |
 
@@ -30,7 +30,7 @@ Averon enforces clear separation of responsibilities across five operational rol
 ## Tech Stack
 
 - **Framework**: Next.js 15 (App Router) + React 19 + TypeScript
-- **Backend**: Supabase Postgres (`supabase/migrations/`) accessed only through Next API routes (`/api/state`, `/api/ops`) with a server-only secret key; money/stock mutations are transactional RPCs. Cash + Orange Money only.
+- **Backend**: Supabase Postgres (`supabase/migrations/`) accessed only through Next API routes (`/api/state`, `/api/ops`) with a server-only secret key; money/stock mutations are transactional RPCs. Payment rails: Cash + Orange Money + Wave + MTN Money — non-cash payments are cashier-confirmed from the reference shown to the customer (the app never marks them paid by itself; no provider keys/callbacks until a provider is contracted).
 - **Styling**: Tailwind CSS v4 with `@custom-variant dark` (Light & Dark themes)
 - **Animations**: Motion (`motion/react`) with `prefers-reduced-motion` support
 - **Icons**: Lucide React (`lucide-react`)

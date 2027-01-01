@@ -213,6 +213,49 @@ begin
   raise notice 'PASS 7 refund flow restores stock + reversing ledger entry';
 end $$;
 
+-- 7b. Wave + MTN Money: cashier-confirmed manual rails (like Orange Money).
+--     Pending at creation (no stock deduction), confirmation requires a
+--     reference, then stock deducts exactly once. No provider keys involved.
+do $$
+declare
+  v_event uuid := '22222222-2222-2222-2222-222222222222';
+  v_cashier uuid := 'a0000000-0000-0000-0000-000000000003';
+  v_beer uuid := '44444444-4444-4444-4444-444444444442';
+  v_result jsonb; v_order uuid; v_stock int; v_before int;
+begin
+  select stock into v_before from public.products where id = v_beer;
+  v_result := public.create_order(v_cashier, gen_random_uuid(), v_event,
+    jsonb_build_array(jsonb_build_object('product_id', v_beer, 'qty', 2)), 0, null, 'Wave', null, null);
+  v_order := (v_result->>'id')::uuid;
+  if (v_result->>'payment_status') <> 'Pending' or (v_result->>'payment_method') <> 'Wave' then
+    raise exception 'ASSERT 7b1 Wave order result %', v_result;
+  end if;
+  select stock into v_stock from public.products where id = v_beer;
+  if v_stock <> v_before then raise exception 'ASSERT 7b2 stock deducted before Wave confirmation'; end if;
+  begin
+    perform public.confirm_payment(v_cashier, v_order, 'Wave', null);
+    raise exception 'ASSERT 7b3 Wave confirm without reference unexpectedly succeeded';
+  exception when others then
+    if sqlerrm not like '%provider reference%' then raise; end if;
+  end;
+  v_result := public.confirm_payment(v_cashier, v_order, 'Wave', 'WAVE-TEST-1');
+  if (v_result->>'payment_status') <> 'Completed' then raise exception 'ASSERT 7b4 %', v_result->>'payment_status'; end if;
+  select stock into v_stock from public.products where id = v_beer;
+  if v_stock <> v_before - 2 then raise exception 'ASSERT 7b5 stock=% expected %', v_stock, v_before - 2; end if;
+  -- MTN Money rail end-to-end
+  v_result := public.create_order(v_cashier, gen_random_uuid(), v_event,
+    jsonb_build_array(jsonb_build_object('product_id', v_beer, 'qty', 1)), 0, null, 'MTN Money', 'MTN-TEST-1', null);
+  v_order := (v_result->>'id')::uuid;
+  if (v_result->>'payment_status') <> 'Pending' or (v_result->>'payment_method') <> 'MTN Money' then
+    raise exception 'ASSERT 7b6 MTN order result %', v_result;
+  end if;
+  v_result := public.confirm_payment(v_cashier, v_order, 'MTN Money', null);
+  if (v_result->>'payment_status') <> 'Completed' then raise exception 'ASSERT 7b7 MTN confirm with stored reference failed'; end if;
+  select stock into v_stock from public.products where id = v_beer;
+  if v_stock <> v_before - 3 then raise exception 'ASSERT 7b8 stock=% expected %', v_stock, v_before - 3; end if;
+  raise notice 'PASS 7b Wave + MTN Money cashier-confirmed rails';
+end $$;
+
 -- 8. Cash session: unique open per cashier, dual-control cash-out, derived theoretical balance.
 do $$
 declare

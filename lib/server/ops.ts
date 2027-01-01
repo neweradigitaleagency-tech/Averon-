@@ -292,7 +292,7 @@ export async function dispatchOperation(db: SupabaseClient, op: ClientOp): Promi
         p_items: items,
         p_discount_amount: p.discountAmount != null ? money(p.discountAmount, 'discountAmount') : 0,
         p_discount_reason: optString(p.discountReason, 500),
-        p_payment_method: reqEnum(p.paymentMethod, ['Cash', 'Orange Money'], 'paymentMethod'),
+        p_payment_method: reqEnum(p.paymentMethod, ['Cash', 'Orange Money', 'Wave', 'MTN Money'], 'paymentMethod'),
         p_om_reference: optString(p.omReference, 120),
         p_cash_session_id: optUuid(p.cashSessionId),
         p_offline_created: optBool(p.offlineCreated, false),
@@ -303,7 +303,7 @@ export async function dispatchOperation(db: SupabaseClient, op: ClientOp): Promi
       return rpc(db, 'confirm_payment', {
         p_actor_id: actor.id,
         p_order_id: reqUuid(p.orderId, 'orderId'),
-        p_method: p.method != null ? reqEnum(p.method, ['Cash', 'Orange Money'], 'method') : null,
+        p_method: p.method != null ? reqEnum(p.method, ['Cash', 'Orange Money', 'Wave', 'MTN Money'], 'method') : null,
         p_reference: optString(p.reference, 120),
       });
     case 'failPayment':

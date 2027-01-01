@@ -131,6 +131,12 @@ export function CashierWorkspace({
   const omTotal = completedMyOrders
     .filter((o) => o.paymentMethod === 'Orange Money')
     .reduce((s, o) => s + o.total, 0);
+  const waveTotal = completedMyOrders
+    .filter((o) => o.paymentMethod === 'Wave')
+    .reduce((s, o) => s + o.total, 0);
+  const mtnTotal = completedMyOrders
+    .filter((o) => o.paymentMethod === 'MTN Money')
+    .reduce((s, o) => s + o.total, 0);
   const openSession = state.cashSessions.find(
     (s) => s.status === 'open' && s.cashierId === cashier.id
   );
@@ -171,7 +177,7 @@ export function CashierWorkspace({
 
   const handleCheckout = () => {
     if (cart.length === 0) return;
-    if (paymentMethod === 'Orange Money' && !omReference.trim()) return;
+    if (paymentMethod !== 'Cash' && !omReference.trim()) return;
     // One order (prep ticket) per bar: split the cart by product bar and
     // allocate the cart-level discount proportionally across groups.
     const groups = splitCartByBar(cart, state.products);
@@ -191,11 +197,11 @@ export function CashierWorkspace({
         paymentMethod,
         discountAmount: share,
         discountReason: share > 0 ? discountReason || 'Authorized POS Discount' : undefined,
-        omReference: paymentMethod === 'Orange Money' ? omReference.trim() : undefined,
+        omReference: paymentMethod !== 'Cash' ? omReference.trim() : undefined,
       });
       created.push(order);
-      if (paymentMethod === 'Orange Money') {
-        confirmOrderPayment(order.clientOpId ?? order.id, 'Orange Money', omReference.trim());
+      if (paymentMethod !== 'Cash') {
+        confirmOrderPayment(order.clientOpId ?? order.id, paymentMethod, omReference.trim());
       }
     });
     setCart([]);
@@ -207,9 +213,11 @@ export function CashierWorkspace({
 
   // 1. CASHIER DASHBOARD
   if (activeTab === 'dashboard') {
-    const splitSum = Math.max(1, cashTotal + omTotal);
+    const splitSum = Math.max(1, cashTotal + omTotal + waveTotal + mtnTotal);
     const cashPct = Math.round((cashTotal / splitSum) * 100);
     const omPct = Math.round((omTotal / splitSum) * 100);
+    const wavePct = Math.round((waveTotal / splitSum) * 100);
+    const mtnPct = Math.round((mtnTotal / splitSum) * 100);
 
     return (
       <div className="space-y-4">
@@ -309,6 +317,8 @@ export function CashierWorkspace({
               summaryMetrics={[
                 { label: tx.cashCollected, value: formatFCFA(cashTotal) },
                 { label: 'Orange Money', value: formatFCFA(omTotal) },
+                { label: 'Wave', value: formatFCFA(waveTotal) },
+                { label: 'MTN Money', value: formatFCFA(mtnTotal) },
                 { label: tx.avgTicket, value: formatFCFA(completedMyOrders.length ? shiftCollected / completedMyOrders.length : 0) },
               ]}
               channels={[
@@ -323,6 +333,18 @@ export function CashierWorkspace({
                   valueLabel: `${omPct}%`,
                   sharePercent: omPct,
                   colorClass: 'bg-amber-400',
+                },
+                {
+                  label: 'Wave',
+                  valueLabel: `${wavePct}%`,
+                  sharePercent: wavePct,
+                  colorClass: 'bg-sky-500',
+                },
+                {
+                  label: 'MTN Money',
+                  valueLabel: `${mtnPct}%`,
+                  sharePercent: mtnPct,
+                  colorClass: 'bg-yellow-400',
                 },
               ]}
             />
@@ -392,8 +414,8 @@ export function CashierWorkspace({
                     <span className="inline-flex items-center gap-1.5">
                       <input
                         type="text"
-                        aria-label="Orange Money reference"
-                        placeholder="OM ref"
+                        aria-label={`${o.paymentMethod} reference`}
+                        placeholder={`${o.paymentMethod} ref`}
                         value={omRefsByOrder[o.id] ?? ''}
                         onChange={(e) => setOmRefsByOrder((prev) => ({ ...prev, [o.id]: e.target.value }))}
                         className="min-h-[44px] w-28 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -401,7 +423,7 @@ export function CashierWorkspace({
                       <button
                         type="button"
                         disabled={!(omRefsByOrder[o.id] ?? '').trim()}
-                        onClick={() => confirmOrderPayment(o.id, 'Orange Money', (omRefsByOrder[o.id] ?? '').trim())}
+                        onClick={() => confirmOrderPayment(o.id, o.paymentMethod, (omRefsByOrder[o.id] ?? '').trim())}
                         className="min-h-[44px] rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-800 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                       >
                         {tx.retryOM}
@@ -672,8 +694,8 @@ export function CashierWorkspace({
               <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 Payment Method
               </div>
-              <div className="mt-1.5 grid grid-cols-2 gap-2">
-                {(['Cash', 'Orange Money'] as PaymentMethod[]).map((method) => (
+              <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {(['Cash', 'Orange Money', 'Wave', 'MTN Money'] as PaymentMethod[]).map((method) => (
                   <button
                     key={method}
                     type="button"
@@ -691,10 +713,10 @@ export function CashierWorkspace({
               </div>
             </div>
 
-            {paymentMethod === 'Orange Money' && (
+            {paymentMethod !== 'Cash' && (
               <div>
                 <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                  Orange Money reference (required to confirm)
+                  {paymentMethod} reference (required to confirm)
                 </label>
                 <input
                   type="text"
@@ -725,7 +747,7 @@ export function CashierWorkspace({
 
             <button
               type="button"
-              disabled={cart.length === 0 || (paymentMethod === 'Orange Money' && !omReference.trim())}
+              disabled={cart.length === 0 || (paymentMethod !== 'Cash' && !omReference.trim())}
               onClick={handleCheckout}
               className="min-h-[46px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-40 dark:bg-emerald-600 dark:hover:bg-emerald-500"
             >
@@ -868,6 +890,8 @@ export function CashierWorkspace({
                 <option value="All">All Methods</option>
                 <option value="Cash">Cash</option>
                 <option value="Orange Money">Orange Money</option>
+                <option value="Wave">Wave</option>
+                <option value="MTN Money">MTN Money</option>
               </select>
               <select
                 value={txStatusFilter}

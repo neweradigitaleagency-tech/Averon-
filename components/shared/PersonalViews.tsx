@@ -28,7 +28,7 @@ const ROLE_LABELS: Record<Role, { title: string; scope: string }> = {
   },
   cashier: {
     title: 'Cashier',
-    scope: 'Point of sale, Cash & Orange Money collection, ticket validation & drawer reconciliation.',
+    scope: 'Point of sale, Cash & mobile money (Orange Money, Wave, MTN Money) collection, ticket validation & drawer reconciliation.',
   },
   bartender: {
     title: 'Bartender',

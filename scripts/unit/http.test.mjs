@@ -22,7 +22,10 @@ test('reqInt enforces integer bounds', () => {
   assert.throws(() => reqInt(1.5, 'qty'), ApiError);
 });
 
-test('reqEnum restricts to the allowed set (Cash/Orange Money only)', () => {
-  assert.equal(reqEnum('Cash', ['Cash', 'Orange Money'], 'method'), 'Cash');
-  assert.throws(() => reqEnum('Card', ['Cash', 'Orange Money'], 'method'), ApiError);
+test('reqEnum restricts to cashier-confirmed rails (no Card)', () => {
+  const methods = ['Cash', 'Orange Money', 'Wave', 'MTN Money'];
+  assert.equal(reqEnum('Cash', methods, 'method'), 'Cash');
+  assert.equal(reqEnum('Wave', methods, 'method'), 'Wave');
+  assert.equal(reqEnum('MTN Money', methods, 'method'), 'MTN Money');
+  assert.throws(() => reqEnum('Card', methods, 'method'), ApiError);
 });

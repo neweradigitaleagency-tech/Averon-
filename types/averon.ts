@@ -1,6 +1,6 @@
 export type Role = 'owner' | 'manager' | 'cashier' | 'bartender' | 'staff';
 
-export type PaymentMethod = 'Cash' | 'Orange Money';
+export type PaymentMethod = 'Cash' | 'Orange Money' | 'Wave' | 'MTN Money';
 
 export type PaymentStatus =
   | 'Completed'
