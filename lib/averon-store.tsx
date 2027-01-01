@@ -366,11 +366,21 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
       try {
         const params = new URLSearchParams();
         // P1: with a verified session the server derives the actor — never send a client-claimed actorId.
+        // Legacy demo ids in localStorage (e.g. seed-era 'usr-owner') are not UUIDs and
+        // would 400 the route — only forward values that are real UUIDs.
+        const pickUuid = (...vals: unknown[]): string | null => {
+          for (const v of vals) {
+            if (typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)) return v;
+          }
+          return null;
+        };
+        const stored = (key: string) =>
+          typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
         const actorId = sessionUserRef.current
           ? null
-          : (overrides?.actorId ?? (typeof window !== 'undefined' ? window.localStorage.getItem(ACTOR_KEY) : null) ?? stateRef.current.activeMemberId ?? currentActorId());
-        const orgId = overrides?.organizationId ?? (typeof window !== 'undefined' ? window.localStorage.getItem(ORG_KEY) : null) ?? stateRef.current.activeOrganizationId;
-        const eventId = overrides?.eventId ?? (typeof window !== 'undefined' ? window.localStorage.getItem(EVENT_KEY) : null) ?? stateRef.current.activeEventId;
+          : pickUuid(overrides?.actorId, stored(ACTOR_KEY), stateRef.current.activeMemberId, currentActorId());
+        const orgId = pickUuid(overrides?.organizationId, stored(ORG_KEY), stateRef.current.activeOrganizationId);
+        const eventId = pickUuid(overrides?.eventId, stored(EVENT_KEY), stateRef.current.activeEventId);
         if (actorId) params.set('actorId', actorId);
         if (orgId) params.set('organizationId', orgId);
         if (eventId) params.set('eventId', eventId);

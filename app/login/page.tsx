@@ -17,6 +17,11 @@ export default function LoginPage() {
   const [confirmed] = useState(
     () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('confirmed') === '1',
   );
+  const [authFailed] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('error') === 'auth_callback_failed',
+  );
   const [loading, setLoading] = useState(false);
 
   const onGoogle = async () => {
@@ -66,6 +71,11 @@ export default function LoginPage() {
         {confirmed && (
           <p role="status" className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-center text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
             {t.confirmedBanner}
+          </p>
+        )}
+        {authFailed && (
+          <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-center text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
+            {t.authFailed}
           </p>
         )}
         <div className="mt-6">

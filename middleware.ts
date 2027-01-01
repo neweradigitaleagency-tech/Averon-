@@ -3,9 +3,11 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 /**
  * P1 session gate (defense in depth — API routes also verify the session
- * actor server-side). Protects data APIs; /app routes join the matcher in P5.
+ * actor server-side). Protects data APIs and the /app workspace.
  * ALLOW_DEMO_ACTOR=true (local/trusted envs only) bypasses for demo flows.
- * Public paths (marketing/auth pages, /api/health, OM callback) are not matched.
+ * Public paths (marketing/auth pages, /auth/callback, /api/health, OM callback)
+ * are not matched; OAuth returns carrying ?code= are passed through so the
+ * client can exchange them (see app/auth/callback/route.ts).
  */
 export async function middleware(req: NextRequest) {
   if (process.env.ALLOW_DEMO_ACTOR === 'true') return NextResponse.next();
@@ -27,6 +29,16 @@ export async function middleware(req: NextRequest) {
       },
     },
   });
+  // OAuth/email return flows land on /app carrying ?code= or ?token_hash=:
+  // never redirect those away (it would strip the credential). The client
+  // exchanges the code, then the session cookie gates subsequent requests.
+  if (
+    req.nextUrl.pathname.startsWith('/app') &&
+    (req.nextUrl.searchParams.has('code') || req.nextUrl.searchParams.has('token_hash'))
+  ) {
+    return res;
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();

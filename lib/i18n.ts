@@ -545,6 +545,7 @@ const en = {
     confirmedBanner: 'Email confirmed — you can now sign in.',
     googleContinue: 'Continue with Google',
     orDivider: 'or',
+    authFailed: 'Authentication failed. Please try again or use email sign-in.',
   },
 }
 
@@ -1056,6 +1057,7 @@ const fr: Copy = {
     confirmedBanner: 'Email confirmé — vous pouvez maintenant vous connecter.',
     googleContinue: 'Continuer avec Google',
     orDivider: 'ou',
+    authFailed: 'Échec de connexion. Réessayez ou utilisez l\'email.',
   },
 }
 

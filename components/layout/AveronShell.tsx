@@ -202,7 +202,6 @@ interface AveronShellProps {
   pageTitle: string;
   isDark: boolean;
   onToggleDark: () => void;
-  onOpenOnboarding?: () => void;
   children: React.ReactNode;
 }
 
@@ -212,14 +211,12 @@ export function AveronShell({
   pageTitle,
   isDark,
   onToggleDark,
-  onOpenOnboarding,
   children,
 }: AveronShellProps) {
   const {
     state,
     sessionUser,
     signOut,
-    setActiveMemberId,
     setActiveOrganizationId,
     setActiveEventId,
     effectiveOnline,
@@ -748,45 +745,7 @@ export function AveronShell({
                     </>
                   )}
                 </div>
-              ) : (
-              <div className="relative">
-                <select
-                  aria-label={locale === 'fr' ? 'Agir en tant que' : 'Acting as'}
-                  title={locale === 'fr' ? 'Agir en tant que (démo — authentification à venir)' : 'Acting as (demo — authentication coming later)'}
-                  value={
-                    state.activeMemberId ??
-                    state.team.find((m) => m.role === state.activeRole)?.id ??
-                    state.team[0]?.id ??
-                    ''
-                  }
-                  onChange={(e) => setActiveMemberId(e.target.value)}
-                  className="min-h-[44px] appearance-none rounded-[var(--radius-control)] border border-emerald-500/30 bg-white pl-3 pr-8 text-[13px] font-semibold text-slate-900 transition-colors hover:border-emerald-500 dark:border-emerald-500/40 dark:bg-slate-900 dark:text-white max-w-[210px]"
-                >
-                  {state.team.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name} · {t.roles[m.role] ?? m.role}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-emerald-600 dark:text-emerald-400"
-                  aria-hidden="true"
-                />
-              </div>
-              )}
-
-              {/* Setup / Onboarding Launcher */}
-              {onOpenOnboarding && (
-                <AveronButton
-                  variant="secondary"
-                  size="sm"
-                  onClick={onOpenOnboarding}
-                  className="hidden sm:inline-flex"
-                >
-                  <ClipboardCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>{t.shell.setupGuide}</span>
-                </AveronButton>
-              )}
+              ) : null}
 
               {/* Simulate Offline Toggle (real: queues ops in the outbox) */}
               <AveronIconButton
@@ -977,19 +936,6 @@ export function AveronShell({
               </div>
 
               <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-                {onOpenOnboarding && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      onOpenOnboarding();
-                    }}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                  >
-                    <ClipboardCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                    {t.shell.setup}
-                  </button>
-                )}
                 <PWAInstallButton />
               </div>
             </motion.aside>

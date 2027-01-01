@@ -219,7 +219,6 @@ function AveronWorkspaceRouter() {
         pageTitle={pageTitle}
         isDark={isDark}
         onToggleDark={toggleDark}
-        onOpenOnboarding={() => setOnboardingOpen(true)}
       >
         {renderContent()}
       </AveronShell>
