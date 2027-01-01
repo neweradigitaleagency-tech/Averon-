@@ -37,7 +37,8 @@ export function OwnerWorkspace({
 }) {
   const {
     state,
-    addTeamMember,
+    createInvitation,
+    revokeInvitation,
     updateTeamMemberRole,
     removeTeamMember,
     addBarStation,
@@ -56,10 +57,10 @@ export function OwnerWorkspace({
   const [statusFilter, setStatusFilter] = useState<string>('All');
 
   // Forms state
-  const [newMemberName, setNewMemberName] = useState('');
+  const [inviteEventId, setInviteEventId] = useState('');
   const [newMemberEmail, setNewMemberEmail] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<Role>('cashier');
-  const [newMemberBar, setNewMemberBar] = useState(state.bars[0]?.id || '');
+
 
   const [newBarName, setNewBarName] = useState('');
   const [newBarZone, setNewBarZone] = useState('');
@@ -707,9 +708,12 @@ export function OwnerWorkspace({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!newMemberName.trim() || !newMemberEmail.trim()) return;
-            addTeamMember(newMemberName.trim(), newMemberEmail.trim(), newMemberRole, newMemberBar);
-            setNewMemberName('');
+            if (!newMemberEmail.trim()) return;
+            createInvitation({
+              email: newMemberEmail.trim(),
+              role: newMemberRole,
+              eventId: inviteEventId || undefined,
+            });
             setNewMemberEmail('');
           }}
           className="lg:col-span-4 rounded-2xl border border-slate-200/80 bg-white p-6 space-y-3 h-fit dark:border-slate-800 dark:bg-slate-900"
@@ -718,14 +722,6 @@ export function OwnerWorkspace({
             <UserPlus className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             <span>Invite Team Member</span>
           </div>
-          <input
-            type="text"
-            placeholder="Full name"
-            value={newMemberName}
-            onChange={(e) => setNewMemberName(e.target.value)}
-            required
-            className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-          />
           <input
             type="email"
             placeholder="Email address"
@@ -745,13 +741,15 @@ export function OwnerWorkspace({
             <option value="staff">Staff</option>
           </select>
           <select
-            value={newMemberBar}
-            onChange={(e) => setNewMemberBar(e.target.value)}
+            aria-label="Invitation scope"
+            value={inviteEventId}
+            onChange={(e) => setInviteEventId(e.target.value)}
             className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           >
-            {state.bars.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
+            <option value="">{locale === 'fr' ? 'Organisation entière' : 'Organization-wide'}</option>
+            {state.events.map((evt) => (
+              <option key={evt.id} value={evt.id}>
+                {evt.name}
               </option>
             ))}
           </select>
@@ -759,8 +757,38 @@ export function OwnerWorkspace({
             type="submit"
             className="min-h-[44px] w-full rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
           >
-            Add & Assign to Event
+            {locale === 'fr' ? 'Envoyer l\'invitation' : 'Send invitation'}
           </button>
+          <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+            <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+              {locale === 'fr' ? 'Invitations en attente' : 'Pending invitations'}
+            </p>
+            {state.invitations.filter((inv) => inv.status === 'Pending').length === 0 ? (
+              <p className="text-xs text-slate-400">{locale === 'fr' ? 'Aucune invitation en attente.' : 'No pending invitations.'}</p>
+            ) : (
+              state.invitations
+                .filter((inv) => inv.status === 'Pending')
+                .map((inv) => (
+                  <div key={inv.id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 px-3 py-2 dark:border-slate-800">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">{inv.email}</p>
+                      <p className="text-[11px] text-slate-400">
+                        {inv.role}
+                        {inv.eventId ? ` · ${state.events.find((e) => e.id === inv.eventId)?.name ?? ''}` : ''}
+                        {` · ${locale === 'fr' ? 'expire' : 'expires'} ${formatDateTime(inv.expiresAt)}`}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => revokeInvitation(inv.id)}
+                      className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg px-2 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                    >
+                      {locale === 'fr' ? 'Révoquer' : 'Revoke'}
+                    </button>
+                  </div>
+                ))
+            )}
+          </div>
         </form>
       </div>
     );

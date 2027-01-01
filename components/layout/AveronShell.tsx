@@ -238,6 +238,7 @@ export function AveronShell({
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   // ADR-SHR-04 — infobulle du rail replié (comportement ChatGPT) : la
   // sidebar desktop est en `overflow-hidden` pendant l'animation de
@@ -696,20 +697,56 @@ export function AveronShell({
 
               {/* Session identity (P1) takes precedence over the demo actor picker */}
               {sessionUser ? (
-                <div className="flex items-center gap-2">
-                  <span
-                    className="inline-flex min-h-[44px] max-w-[210px] items-center truncate rounded-[var(--radius-control)] border border-emerald-500/30 bg-white px-3 text-[13px] font-semibold text-slate-900 dark:border-emerald-500/40 dark:bg-slate-900 dark:text-white"
-                    title={sessionUser.email ?? undefined}
-                  >
-                    {sessionUser.email ?? sessionUser.id}
-                  </span>
+                <div className="relative">
                   <button
                     type="button"
-                    onClick={signOut}
-                    className="inline-flex min-h-[44px] items-center rounded-[var(--radius-control)] border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    onClick={() => setProfileOpen((v) => !v)}
+                    aria-haspopup="menu"
+                    aria-expanded={profileOpen}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-[var(--radius-control)] border border-emerald-500/30 bg-white py-1.5 pl-1.5 pr-2.5 text-[13px] font-semibold text-slate-900 transition-colors hover:border-emerald-500 dark:border-emerald-500/40 dark:bg-slate-900 dark:text-white"
                   >
-                    {locale === 'fr' ? 'Se déconnecter' : 'Sign out'}
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white" aria-hidden="true">
+                      {(sessionUser.email ?? '?').charAt(0).toUpperCase()}
+                    </span>
+                    <span className="max-w-[170px] truncate">{sessionUser.email ?? sessionUser.id}</span>
+                    <ChevronDown className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                   </button>
+                  {profileOpen && (
+                    <>
+                      <button
+                        type="button"
+                        aria-label={locale === 'fr' ? 'Fermer le menu profil' : 'Close profile menu'}
+                        onClick={() => setProfileOpen(false)}
+                        className="fixed inset-0 z-30 cursor-default"
+                      />
+                      <div
+                        role="menu"
+                        className="absolute right-0 top-full z-40 mt-2 w-72 rounded-2xl border border-slate-200/80 bg-white p-2 shadow-xl dark:border-slate-800 dark:bg-slate-900"
+                      >
+                        <div className="px-3 py-2">
+                          <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                            {state.team.find((m) => m.id === state.activeMemberId)?.name ?? sessionUser.email ?? sessionUser.id}
+                          </p>
+                          <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                            {sessionUser.email ?? sessionUser.id}
+                            {state.activeMemberId ? ` · ${t.roles[state.activeRole] ?? state.activeRole}` : ''}
+                          </p>
+                        </div>
+                        <div className="my-1 h-px bg-slate-100 dark:bg-slate-800" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setProfileOpen(false);
+                            signOut();
+                          }}
+                          className="flex min-h-[44px] w-full items-center rounded-xl px-3 text-left text-sm font-medium text-rose-700 transition-colors hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/40"
+                        >
+                          {locale === 'fr' ? 'Se déconnecter' : 'Sign out'}
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
               ) : (
               <div className="relative">

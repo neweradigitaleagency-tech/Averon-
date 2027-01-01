@@ -465,4 +465,107 @@ begin
   raise notice 'PASS 12 P1 identity boundary (ownership, actor mismatch, no fallback, linking)';
 end $$;
 
+-- 13. Event isolation: an event-scoped cashier cannot act in a second event
+--     of the same org via the org-role fallback; org owner still can.
+do $$
+declare
+  v_org uuid := '11111111-1111-1111-1111-111111111111';
+  v_event uuid := '22222222-2222-2222-2222-222222222222';
+  v_event2 uuid := '22222222-2222-2222-2222-222222222223';
+  v_bar2 uuid := '33333333-3333-3333-3333-333333333339';
+  v_prod2 uuid := '44444444-4444-4444-4444-444444444449';
+  v_cashier uuid := 'a0000000-0000-0000-0000-000000000003';
+  v_owner uuid := 'a0000000-0000-0000-0000-000000000001';
+  v_result jsonb;
+begin
+  perform set_config('averon.actor_auth_id', '', false);
+  insert into public.events(id, organization_id, name, venue, status) values
+    (v_event2, v_org, 'Second Event Isolation Test', 'Test Venue', 'Active')
+    on conflict (id) do nothing;
+  insert into public.bars(id, event_id, organization_id, name) values
+    (v_bar2, v_event2, v_org, 'Second Bar') on conflict (id) do nothing;
+  insert into public.products(id, bar_id, event_id, organization_id, name, category, price, stock) values
+    (v_prod2, v_bar2, v_event2, v_org, 'Isolation Beer', 'Beers & Cider', 1000, 10) on conflict (id) do nothing;
+  -- cashier is a member of event 1 only (seed) -> must be rejected in event 2
+  begin
+    perform public.create_order(v_cashier, gen_random_uuid(), v_event2,
+      jsonb_build_array(jsonb_build_object('product_id', v_prod2, 'qty', 1)), 0, null, 'Cash', null, null);
+    raise exception 'ASSERT 13a event-scoped cashier unexpectedly traded in another event';
+  exception when others then
+    if sqlerrm not like '%cannot perform this action%' then raise; end if;
+  end;
+  -- org owner retains org-wide reach via the owner/manager fallback
+  v_result := public.create_order(v_owner, gen_random_uuid(), v_event2,
+    jsonb_build_array(jsonb_build_object('product_id', v_prod2, 'qty', 1)), 0, null, 'Cash', null, null);
+  if (v_result->>'payment_status') <> 'Completed' then raise exception 'ASSERT 13b owner trade in event 2 failed: %', v_result; end if;
+  raise notice 'PASS 13 event isolation (scoped cashier blocked, owner org-wide)';
+end $$;
+
+-- 14. Invitations: accept creates memberships once; expired/revoked/mismatched rejected.
+do $$
+declare
+  v_org uuid := '11111111-1111-1111-1111-111111111111';
+  v_event uuid := '22222222-2222-2222-2222-222222222222';
+  v_owner uuid := 'a0000000-0000-0000-0000-000000000001';
+  v_actor uuid; v_result jsonb; v_count int; v_hash text;
+begin
+  perform set_config('averon.actor_auth_id', '', false);
+  select id into v_actor from public.app_members where email = 'newlink@test.invalid';
+  if v_actor is null then raise exception 'ASSERT 14 setup: linked test member missing'; end if;
+  v_hash := encode(sha256(convert_to('invite-token-14', 'UTF8')), 'hex');
+  insert into public.invitations(organization_id, event_id, email, role, token_hash, invited_by, expires_at)
+  values (v_org, v_event, 'newlink@test.invalid', 'staff', v_hash, v_owner, now() + interval '7 days')
+  on conflict (token_hash) do nothing;
+
+  v_result := public.accept_invitation('invite-token-14', v_actor);
+  if (v_result->>'organizationId')::uuid <> v_org then raise exception 'ASSERT 14a bad accept result %', v_result; end if;
+  select count(*) into v_count from public.organization_memberships
+    where organization_id = v_org and member_id = v_actor and role = 'staff';
+  if v_count <> 1 then raise exception 'ASSERT 14b org membership missing'; end if;
+  select count(*) into v_count from public.event_memberships
+    where event_id = v_event and member_id = v_actor and role = 'staff';
+  if v_count <> 1 then raise exception 'ASSERT 14c event membership missing'; end if;
+
+  begin
+    perform public.accept_invitation('invite-token-14', v_actor);
+    raise exception 'ASSERT 14d second accept unexpectedly succeeded';
+  exception when others then
+    if sqlerrm not like '%already accepted%' then raise; end if;
+  end;
+
+  v_hash := encode(sha256(convert_to('invite-expired-14', 'UTF8')), 'hex');
+  insert into public.invitations(organization_id, email, role, token_hash, invited_by, expires_at)
+  values (v_org, 'newlink@test.invalid', 'staff', v_hash, v_owner, now() - interval '1 day')
+  on conflict (token_hash) do nothing;
+  begin
+    perform public.accept_invitation('invite-expired-14', v_actor);
+    raise exception 'ASSERT 14e expired invite unexpectedly succeeded';
+  exception when others then
+    if sqlerrm not like '%expired%' then raise; end if;
+  end;
+
+  v_hash := encode(sha256(convert_to('invite-revoked-14', 'UTF8')), 'hex');
+  insert into public.invitations(organization_id, email, role, token_hash, invited_by, expires_at, revoked_at)
+  values (v_org, 'newlink@test.invalid', 'staff', v_hash, v_owner, now() + interval '7 days', now())
+  on conflict (token_hash) do nothing;
+  begin
+    perform public.accept_invitation('invite-revoked-14', v_actor);
+    raise exception 'ASSERT 14f revoked invite unexpectedly succeeded';
+  exception when others then
+    if sqlerrm not like '%revoked%' then raise; end if;
+  end;
+
+  v_hash := encode(sha256(convert_to('invite-mismatch-14', 'UTF8')), 'hex');
+  insert into public.invitations(organization_id, email, role, token_hash, invited_by, expires_at)
+  values (v_org, 'someone-else@test.invalid', 'staff', v_hash, v_owner, now() + interval '7 days')
+  on conflict (token_hash) do nothing;
+  begin
+    perform public.accept_invitation('invite-mismatch-14', v_actor);
+    raise exception 'ASSERT 14g email-mismatched invite unexpectedly succeeded';
+  exception when others then
+    if sqlerrm not like '%does not match%' then raise; end if;
+  end;
+  raise notice 'PASS 14 invitations lifecycle (accept once, expired/revoked/mismatch rejected)';
+end $$;
+
 select 'ALL DB ASSERTIONS PASSED' as result;

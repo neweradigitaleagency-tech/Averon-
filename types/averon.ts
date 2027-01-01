@@ -19,6 +19,19 @@ export type FulfillmentStatus =
 
 export type EventStatus = 'Draft' | 'Active' | 'Closure Proposed' | 'Closed';
 
+export interface InvitationRecord {
+  id: string;
+  organizationId: string;
+  eventId?: string;
+  email: string;
+  role: Role;
+  eventRole?: Role;
+  status: 'Pending' | 'Accepted' | 'Revoked' | 'Expired';
+  expiresAt: string;
+  createdAt: string;
+  invitedByName?: string;
+}
+
 export interface OrganizationRecord {
   id: string;
   name: string;
@@ -576,6 +589,7 @@ export interface AveronState {
   messages: ChatMessage[];
   announcements: EventAnnouncement[];
   auditLogs: AuditLogEntry[];
+  invitations: InvitationRecord[];
   staffPreferences: StaffPreferences;
   rolePreferences: Record<Role, RolePreferences>;
   managerDelegation: ManagerDelegatedPermissions;

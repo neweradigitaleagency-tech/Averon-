@@ -159,6 +159,7 @@ export function StaffWorkspace({
     validateTicketPickup,
     clearDeepLink,
     pushToast,
+    signOut,
   } = useAveron();
 
   const staffMember = useMemo(
@@ -399,15 +400,7 @@ export function StaffWorkspace({
           onApplyThemeMode={onApplyThemeMode}
           onSyncNow={syncNow}
           onLogoutConfirmed={() => {
-            setDutyStatus('Off Duty');
-            onNavigate('dashboard');
-            pushToast({
-              title: isFr ? 'Session déconnectée (Démo)' : 'Logged Out (Demo Mode)',
-              description: isFr
-                ? 'Statut passé Hors service. Authentification réelle requise en production.'
-                : 'Duty status switched to Off Duty. Connect auth provider for live sign-out.',
-              tone: 'info',
-            });
+            signOut();
           }}
         />
       )}

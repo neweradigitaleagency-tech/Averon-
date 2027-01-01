@@ -22,11 +22,16 @@ export default function SignupPage() {
     e.preventDefault();
     setError(null);
     setLoading(true);
+    const nextParam = new URLSearchParams(window.location.search).get('next');
+    const safeNext =
+      nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : null;
     const { data, error: signUpError } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       options: {
-        emailRedirectTo: `${window.location.origin}/login?confirmed=1`,
+        emailRedirectTo: safeNext
+          ? `${window.location.origin}${safeNext}`
+          : `${window.location.origin}/login?confirmed=1`,
         data: { full_name: name.trim() || undefined },
       },
     });
@@ -36,7 +41,7 @@ export default function SignupPage() {
       return;
     }
     if (data.session) {
-      window.location.href = '/app';
+      window.location.href = safeNext ?? '/app';
       return;
     }
     setSent(true);

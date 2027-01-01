@@ -1583,6 +1583,7 @@ export function createInitialAveronState(): AveronState {
         deepLinkTab: 'queue',
       },
     ],
+    invitations: [],
     hourlySeries: [
       { label: '19:00', sales: 145000, orders: 24, returnsOrFailed: 1 },
       { label: '20:00', sales: 268000, orders: 41, returnsOrFailed: 2 },

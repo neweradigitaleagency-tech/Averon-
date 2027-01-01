@@ -91,8 +91,11 @@ interface AveronContextValue {
   resetDemoData: () => void;
   bootstrapOrganization: (input: BootstrapOrganizationInput) => Promise<boolean>;
   sessionUser: { id: string; email: string | null } | null;
-  signOut: () => void;
+  signOut: (options?: { preserveOutbox?: boolean }) => void;
+  backendError: string | null;
   transferOwnership: (organizationId: string, targetMemberId: string) => void;
+  createInvitation: (input: { email: string; role: Role; eventId?: string; eventRole?: Role }) => void;
+  revokeInvitation: (invitationId: string) => void;
 
   setActiveRole: (role: Role) => void;
   setActiveMemberId: (memberId: string) => void;
@@ -233,6 +236,7 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [backendReady, setBackendReady] = useState(false);
   const [backendEmpty, setBackendEmpty] = useState(false);
+  const [backendError, setBackendError] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [simulateOffline, setSimulateOfflineState] = useState(false);
   const simulateOfflineRef = useRef(false);
@@ -305,6 +309,58 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
     [broadcast, setStateBoth],
   );
 
+  // Blank (non-demo) state for a freshly signed-in user with no scoped cache yet:
+  // never let seed demo data pose as this user's workspace.
+  const blankState = useCallback((activeMemberId?: string): AveronState => {
+    const seed = createInitialAveronState();
+    return {
+      ...seed,
+      activeMemberId,
+      activeOrganizationId: '',
+      organizations: [],
+      invitations: [],
+      activeEventId: '',
+      events: [],
+      bars: [],
+      products: [],
+      team: [],
+      orders: [],
+      cashSessions: [],
+      stockAdjustments: [],
+      incidents: [],
+      staffTasks: [],
+      eventSpaces: [],
+      spaceConnections: [],
+      operationalIssues: [],
+      conversations: [],
+      messages: [],
+      announcements: [],
+      auditLogs: [],
+      notifications: [],
+      syncQueue: toSyncQueue(outboxRef.current),
+      hourlySeries: [],
+      nextTicketNumber: 1,
+    };
+  }, []);
+
+  // Session expired/invalid while working: preserve the scoped outbox (POS ops
+  // queued offline must survive re-login) and land back on login via replace().
+  const handleSessionExpired = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const next = window.location.pathname.startsWith('/app') ? window.location.pathname : '/app';
+    void (async () => {
+      try {
+        await getBrowserSupabase().auth.signOut({ scope: 'local' });
+      } catch {
+        // token already invalid — local cleanup below is what matters
+      }
+      sessionUserRef.current = null;
+      setSessionUser(null);
+      setBackendError(null);
+      window.location.replace(`/login?next=${encodeURIComponent(next)}`);
+    })();
+  }, [getBrowserSupabase]);
+
   const fetchSnapshot = useCallback(
     async (overrides?: { actorId?: string | null; organizationId?: string | null; eventId?: string | null }): Promise<boolean> => {
       try {
@@ -321,13 +377,24 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
         const res = await fetch(`/api/state?${params.toString()}`, { cache: 'no-store' });
         if (!res.ok) {
           setBackendReady(false);
+          if (res.status === 401 && sessionUserRef.current) {
+            setBackendError('Your session has expired. Please sign in again — queued operations are kept on this device.');
+            handleSessionExpired();
+          } else if (sessionUserRef.current) {
+            // P0: in session mode a failing backend is a hard error screen, never silent demo data.
+            setBackendError('Backend unavailable. Check your connection and retry — your signed-in data is not being shown from a local copy.');
+          }
           return false;
         }
         const payload = (await res.json()) as { ready?: boolean; empty?: boolean; state?: AveronState };
         if (!payload.ready || !payload.state) {
           setBackendReady(false);
+          if (sessionUserRef.current) {
+            setBackendError('Backend unavailable. Check your connection and retry — your signed-in data is not being shown from a local copy.');
+          }
           return false;
         }
+        setBackendError(null);
         setBackendReady(true);
         setBackendEmpty(Boolean(payload.empty));
         const serverState = payload.state;
@@ -353,7 +420,7 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
     },
-    [broadcast, currentActorId, setStateBoth],
+    [broadcast, currentActorId, handleSessionExpired, setStateBoth],
   );
 
   const flushOutbox = useCallback(async (): Promise<Map<string, { ok: boolean; error?: string; result?: unknown }>> => {
@@ -370,6 +437,11 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
           body: JSON.stringify({ ops: batch.map(({ id, type, actorId, payload }) => ({ id, type, actorId, payload })) }),
         });
         if (!res.ok) {
+          if (res.status === 401) {
+            // Session expired mid-work: preserve the scoped outbox, return to login.
+            setBackendError('Your session has expired. Please sign in again — queued operations are kept on this device.');
+            handleSessionExpired();
+          }
           if (res.status === 503) setBackendReady(false);
           return results; // keep queued (offline / backend not migrated yet)
         }
@@ -398,7 +470,7 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
     };
     flushRef.current = run();
     return flushRef.current;
-  }, [fetchSnapshot, setStateBoth, toastError]);
+  }, [fetchSnapshot, handleSessionExpired, setStateBoth, toastError]);
 
   const enqueueOp = useCallback(
     (type: string, payload: Record<string, unknown>, summary: string, actorId?: string | null): string => {
@@ -526,6 +598,7 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
     }
     let cancelled = false;
     const applyUser = (user: { id: string; email?: string | null } | null) => {
+      const hadSession = Boolean(sessionUserRef.current);
       const next = user ? { id: user.id, email: user.email ?? null } : null;
       sessionUserRef.current = next;
       setSessionUser(next);
@@ -534,9 +607,19 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
         const [cached, outbox] = await Promise.all([loadCache(), loadOutbox()]);
         if (cancelled) return;
         outboxRef.current = outbox;
-        if (cached) setStateBoth({ ...cached, syncQueue: toSyncQueue(outbox) });
+        if (cached) {
+          setStateBoth({ ...cached, syncQueue: toSyncQueue(outbox) });
+        } else if (next) {
+          // New signed-in user with no scoped cache: blank workspace, never demo seed.
+          setStateBoth(blankState(next.id));
+        }
         void fetchSnapshot();
       })();
+      // External sign-out (another tab / admin revoke) while on a private page:
+      // leave immediately instead of lingering on restored UI state.
+      if (!next && hadSession && typeof window !== 'undefined' && window.location.pathname.startsWith('/app')) {
+        window.location.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+      }
     };
     void sb.auth
       .getSession()
@@ -551,7 +634,7 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
       sub.subscription.unsubscribe();
     };
-  }, [fetchSnapshot, getBrowserSupabase, setStateBoth]);
+  }, [blankState, fetchSnapshot, getBrowserSupabase, setStateBoth]);
 
   useEffect(() => {
     const onOnline = () => {
@@ -609,25 +692,46 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
     void flushOutbox().then(() => fetchSnapshot());
   }, [fetchSnapshot, flushOutbox]);
 
-  const signOut = useCallback(() => {
-    void (async () => {
-      try {
-        await clearLocalData(); // scoped to the outgoing user
-      } catch {
-        // ignore storage errors on sign-out
-      }
-      try {
-        await getBrowserSupabase().auth.signOut();
-      } catch {
-        // session may already be gone — continue local cleanup
-      }
-      outboxRef.current = [];
-      sessionUserRef.current = null;
-      setSessionUser(null);
-      setOfflineScope('demo');
-      if (typeof window !== 'undefined') window.location.href = '/login';
-    })();
-  }, [getBrowserSupabase]);
+  const signOut = useCallback(
+    (options?: { preserveOutbox?: boolean }) => {
+      void (async () => {
+        const preserveOutbox = options?.preserveOutbox === true;
+        try {
+          // Global scope: revokes the refresh token on every device, not just here.
+          await getBrowserSupabase().auth.signOut({ scope: 'global' });
+        } catch {
+          try {
+            await getBrowserSupabase().auth.signOut({ scope: 'local' });
+          } catch {
+            // session may already be gone — continue local cleanup
+          }
+        }
+        if (!preserveOutbox) {
+          try {
+            await clearLocalData(); // scoped to the outgoing user (still active scope here)
+          } catch {
+            // ignore storage errors on sign-out
+          }
+          outboxRef.current = [];
+        }
+        sessionUserRef.current = null;
+        setSessionUser(null);
+        setBackendError(null);
+        setOfflineScope('demo');
+        if (typeof window !== 'undefined') {
+          try {
+            window.localStorage.removeItem(ACTOR_KEY);
+            window.localStorage.removeItem(ORG_KEY);
+            window.localStorage.removeItem(EVENT_KEY);
+          } catch {
+            // ignore
+          }
+          window.location.replace('/login');
+        }
+      })();
+    },
+    [getBrowserSupabase],
+  );
 
   const resetDemoData = useCallback(() => {
     if (backendReady) {
@@ -1236,6 +1340,56 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
           ),
         };
       });
+    },
+    [dispatch],
+  );
+
+  const createInvitation = useCallback(
+    (input: { email: string; role: Role; eventId?: string; eventRole?: Role }) => {
+      const actor = getActorMember();
+      dispatch(
+        'createInvitation',
+        {
+          organizationId: stateRef.current.activeOrganizationId,
+          eventId: input.eventId,
+          email: input.email,
+          role: input.role,
+          eventRole: input.eventRole,
+          appUrl: typeof window !== 'undefined' ? window.location.origin : undefined,
+          lang: locale,
+        },
+        `Invite ${input.email}`,
+        (prev) => ({
+          ...prev,
+          invitations: [
+            {
+              id: `tmp-inv-${Date.now()}`,
+              organizationId: prev.activeOrganizationId,
+              eventId: input.eventId,
+              email: input.email.toLowerCase(),
+              role: input.role,
+              eventRole: input.eventRole,
+              status: 'Pending' as const,
+              expiresAt: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString(),
+              createdAt: new Date().toISOString(),
+              invitedByName: actor?.name,
+            },
+            ...prev.invitations,
+          ],
+        }),
+      );
+    },
+    [dispatch, getActorMember, locale],
+  );
+
+  const revokeInvitation = useCallback(
+    (invitationId: string) => {
+      dispatch('revokeInvitation', { invitationId }, 'Revoke invitation', (prev) => ({
+        ...prev,
+        invitations: prev.invitations.map((inv) =>
+          inv.id === invitationId ? { ...inv, status: 'Revoked' as const } : inv,
+        ),
+      }));
     },
     [dispatch],
   );
@@ -2076,7 +2230,10 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
       bootstrapOrganization,
       sessionUser,
       signOut,
+      backendError,
       transferOwnership,
+      createInvitation,
+      revokeInvitation,
       setActiveRole,
       setActiveMemberId,
       setActiveOrganizationId,
@@ -2149,7 +2306,7 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
     [
       state, hydrated, backendReady, backendEmpty, browserOnline, effectiveOnline, isSyncing, simulateOffline,
       setSimulateOffline, toasts, dismissToast, pushToast, syncNow, resetDemoData, bootstrapOrganization,
-      sessionUser, signOut, transferOwnership,
+      sessionUser, signOut, backendError, transferOwnership, createInvitation, revokeInvitation,
       setActiveRole, setActiveMemberId, setActiveOrganizationId, setActiveEventId, createOrder, retryOrderPayment, confirmOrderPayment,
       requestOrderRefund, authorizeOrderRefund, cancelOrder, validateTicketPickup, openCashSession,
       recordCashMovement, closeCashSession, acceptOrder, startOrderPrep, markOrderReady, reportProductStock,

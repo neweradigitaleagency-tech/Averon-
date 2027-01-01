@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   ApiError,
@@ -235,6 +236,44 @@ function dateString(v: unknown, field: string, required = true): string | null {
   return v;
 }
 
+const escapeHtml = (v: string) => v.replace(/[<>&"]/g, '');
+
+/** Send an invitation email via Resend. Requires RESEND_API_KEY (+ verified sender domain). */
+async function sendInvitationEmail(input: {
+  to: string;
+  organizationName: string;
+  inviterName: string;
+  token: string;
+  appUrl: string;
+  lang: 'en' | 'fr';
+}): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) throw badRequest('RESEND_API_KEY is not configured on the server');
+  const fromEmail = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
+  const fromName = process.env.RESEND_FROM_NAME || 'Averon';
+  const link = `${input.appUrl.replace(/\/+$/, '')}/join?token=${input.token}`;
+  const fr = input.lang === 'fr';
+  const subject = fr
+    ? `${input.inviterName} vous invite à rejoindre ${input.organizationName} sur Averon`
+    : `${input.inviterName} invited you to join ${input.organizationName} on Averon`;
+  const text = fr
+    ? `${input.inviterName} vous invite à rejoindre « ${input.organizationName} » sur Averon.\n\nCréez votre compte (ou connectez-vous) avec l'adresse ${input.to}, puis acceptez l'invitation :\n${link}\n\nCe lien expire dans 7 jours.`
+    : `${input.inviterName} invited you to join "${input.organizationName}" on Averon.\n\nCreate your account (or sign in) with ${input.to}, then accept the invitation:\n${link}\n\nThis link expires in 7 days.`;
+  const html = `<p>${escapeHtml(fr ? `${input.inviterName} vous invite à rejoindre` : `${input.inviterName} invited you to join`)} <strong>${escapeHtml(input.organizationName)}</strong> ${fr ? 'sur Averon' : 'on Averon'}.</p><p><a href="${link}">${fr ? 'Accepter l\'invitation' : 'Accept the invitation'}</a></p><p>${fr ? 'Ce lien expire dans 7 jours.' : 'This link expires in 7 days.'}</p>`;
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: `${fromName} <${fromEmail}>`,
+      to: [input.to],
+      subject,
+      text,
+      html,
+    }),
+  });
+  if (!res.ok) throw new ApiError(502, `Invitation email failed (${res.status})`, 'email_failed');
+}
+
 export async function dispatchOperation(
   db: SupabaseClient,
   op: ClientOp,
@@ -405,6 +444,11 @@ export async function dispatchOperation(
         p_org_id: reqUuid(p.organizationId, 'organizationId'),
         p_target_member_id: reqUuid(p.targetMemberId, 'targetMemberId'),
       });
+    case 'acceptInvitation':
+      return rpc(db, 'accept_invitation', {
+        p_token: reqString(p.token, 'token', 300),
+        p_actor_id: actor.id,
+      });
   }
 
   // ----- CRUD / service operations -----
@@ -545,6 +589,62 @@ export async function dispatchOperation(
       await patchRow(db, 'app_members', memberId, { account_status: 'Suspended' });
       await audit(db, orgId, null, actor.id, actor.name, 'owner', 'team.removed', 'member', 'team', memberId, 'Member removed from organization');
       return { ok: true };
+    }
+    case 'createInvitation': {
+      const orgId = reqUuid(p.organizationId, 'organizationId');
+      const actorOrgRole = await requireOrgRole(db, orgId, actor.id, ['owner', 'manager']);
+      const role = reqEnum(p.role, ROLES, 'role');
+      if (role === 'owner' && actorOrgRole !== 'owner') throw forbidden('only owners can invite owners');
+      const email = reqString(p.email, 'email', 200).toLowerCase();
+      if (!email.includes('@')) throw badRequest('invalid email');
+      const eventId = optUuid(p.eventId);
+      let eventRole: Role | null = null;
+      if (p.eventRole != null) eventRole = reqEnum(p.eventRole, ROLES, 'eventRole');
+      if (eventId) {
+        const ev = await one(db, 'events', eventId);
+        if (str(ev, 'organization_id') !== orgId) throw badRequest('event does not belong to organization');
+      }
+      const appUrl = optString(p.appUrl, 300);
+      if (!appUrl || !/^https?:\/\//.test(appUrl)) throw badRequest('appUrl is required');
+      if (!process.env.RESEND_API_KEY) throw badRequest('RESEND_API_KEY is not configured on the server');
+      const org = await one(db, 'organizations', orgId);
+      const token = randomBytes(32).toString('hex');
+      const tokenHash = createHash('sha256').update(token).digest('hex');
+      const invitation = await insertRow(db, 'invitations', {
+        organization_id: orgId,
+        event_id: eventId,
+        email,
+        role,
+        event_role: eventRole,
+        token_hash: tokenHash,
+        invited_by: actor.id,
+      });
+      await sendInvitationEmail({
+        to: email,
+        organizationName: str(org, 'name'),
+        inviterName: actor.name,
+        token,
+        appUrl,
+        lang: p.lang === 'fr' ? 'fr' : 'en',
+      });
+      await audit(db, orgId, eventId, actor.id, actor.name, actorOrgRole, 'invitation.created', 'invitation', 'team',
+        str(invitation, 'id'), `Invitation created for ${email} as ${role}`);
+      return {
+        id: str(invitation, 'id'),
+        email,
+        role,
+        expiresAt: str(invitation, 'expires_at'),
+      };
+    }
+    case 'revokeInvitation': {
+      const invitation = await one(db, 'invitations', reqUuid(p.invitationId, 'invitationId'));
+      const orgId = str(invitation, 'organization_id');
+      const actorOrgRole = await requireOrgRole(db, orgId, actor.id, ['owner', 'manager']);
+      if (invitation.accepted_at) throw conflict('invitation already accepted');
+      const updated = await patchRow(db, 'invitations', str(invitation, 'id'), { revoked_at: new Date().toISOString() });
+      await audit(db, orgId, str(invitation, 'event_id') || null, actor.id, actor.name, actorOrgRole,
+        'invitation.revoked', 'invitation', 'team', str(invitation, 'id'), `Invitation revoked for ${str(invitation, 'email')}`);
+      return updated;
     }
     case 'updateMemberProfile': {
       const memberId = reqUuid(p.memberId ?? actor.id, 'memberId');

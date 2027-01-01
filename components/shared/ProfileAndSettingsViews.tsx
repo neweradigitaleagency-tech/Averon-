@@ -280,6 +280,7 @@ export function RoleSettingsView({
     isSyncing,
     resetDemoData,
     backendReady,
+    signOut,
     updateRolePreferences,
     updateManagerDelegation,
     pushToast,
@@ -548,13 +549,7 @@ export function RoleSettingsView({
             )}
             <button
               type="button"
-              onClick={() =>
-                pushToast({
-                  title: t.settings.demoLogoutTitle,
-                  description: t.settings.demoLogoutDesc,
-                  tone: 'info',
-                })
-              }
+              onClick={() => signOut()}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
             >
               <LogOut className="h-3.5 w-3.5" /> {t.settings.logout}

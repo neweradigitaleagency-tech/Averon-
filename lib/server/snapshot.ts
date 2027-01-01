@@ -8,6 +8,7 @@ import type {
   EventAnnouncement,
   EventRecord,
   IncidentReport,
+  InvitationRecord,
   OperationalIssue,
   OrderTransaction,
   Role,
@@ -151,7 +152,17 @@ export async function buildSnapshot(db: SupabaseClient, params: SnapshotParams):
     throw forbidden('actor is not a member of this organization');
   }
 
-  const events = await all(db, 'events', (q) => q.eq('organization_id', orgId).order('created_at'));
+  // Event isolation (session mode): non-owner/manager actors only see their
+  // own events' data. Demo mode keeps the legacy org-wide view (local only).
+  let scopedEventIds: Set<string> | null = null;
+  if (params.sessionActorId && actorId && actorRole !== 'owner' && actorRole !== 'manager') {
+    const { data: myEms } = await db.from('event_memberships').select('event_id').eq('member_id', actorId);
+    scopedEventIds = new Set(((myEms ?? []) as Row[]).map((r) => s(r, 'event_id')));
+  }
+  const inScope = (eventId: string) => !scopedEventIds || scopedEventIds.has(eventId);
+
+  const eventsAll = await all(db, 'events', (q) => q.eq('organization_id', orgId).order('created_at'));
+  const events = scopedEventIds ? eventsAll.filter((e) => inScope(s(e, 'id'))) : eventsAll;
   const eventIds = events.map((e) => s(e, 'id'));
   const activeEventId =
     params.eventId && eventIds.includes(params.eventId)
@@ -168,6 +179,14 @@ export async function buildSnapshot(db: SupabaseClient, params: SnapshotParams):
 
   const team: TeamMember[] = members
     .filter((m) => s(m, 'account_status') !== 'Suspended')
+    .filter(
+      (m) =>
+        !scopedEventIds ||
+        s(m, 'id') === actorId ||
+        eventMemberships.some(
+          (em) => s(em, 'member_id') === s(m, 'id') && (scopedEventIds as Set<string>).has(s(em, 'event_id')),
+        ),
+    )
     .map((m) => {
       const em = eventMembershipFor(s(m, 'id'));
       return {
@@ -191,13 +210,14 @@ export async function buildSnapshot(db: SupabaseClient, params: SnapshotParams):
       };
     });
 
-  const bars = await all(db, 'bars', (q) => q.eq('organization_id', orgId).order('created_at'));
+  const bars = (await all(db, 'bars', (q) => q.eq('organization_id', orgId).order('created_at'))).filter((brow) => inScope(s(brow, 'event_id')));
   const barName = new Map(bars.map((bar) => [s(bar, 'id'), s(bar, 'name')]));
-  const products = await all(db, 'products', (q) => q.eq('organization_id', orgId).order('name'));
+  const products = (await all(db, 'products', (q) => q.eq('organization_id', orgId).order('name'))).filter((prow) => inScope(s(prow, 'event_id')));
 
-  const orderRows = await all(db, 'orders', (q) =>
+  const orderRowsAll = await all(db, 'orders', (q) =>
     q.eq('organization_id', orgId).order('created_at', { ascending: false }).limit(500),
   );
+  const orderRows = orderRowsAll.filter((o) => inScope(s(o, 'event_id')));
   const orderIds = orderRows.map((o) => s(o, 'id'));
   const itemRows = orderIds.length
     ? await all(db, 'order_items', (q) => q.in('order_id', orderIds))
@@ -249,9 +269,10 @@ export async function buildSnapshot(db: SupabaseClient, params: SnapshotParams):
     offlineCreated: b(o, 'offline_created'),
   }));
 
-  const sessionRows = await all(db, 'cash_register_sessions', (q) =>
+  const sessionRowsAll = await all(db, 'cash_register_sessions', (q) =>
     q.eq('organization_id', orgId).order('opened_at', { ascending: false }),
   );
+  const sessionRows = sessionRowsAll.filter((sessRow) => inScope(s(sessRow, 'event_id')));
   const movementRows = await all(db, 'cash_movements', (q) => q.eq('organization_id', orgId).order('created_at'));
   const cashSessions: CashRegisterSession[] = sessionRows.map((sess) => {
     const sid = s(sess, 'id');
@@ -294,14 +315,16 @@ export async function buildSnapshot(db: SupabaseClient, params: SnapshotParams):
     };
   });
 
-  const adjRows = await all(db, 'stock_adjustment_requests', (q) =>
+  const adjRowsAll = await all(db, 'stock_adjustment_requests', (q) =>
     q.eq('organization_id', orgId).order('created_at', { ascending: false }).limit(200),
   );
+  const adjRows = adjRowsAll.filter((adjRow) => inScope(s(adjRow, 'event_id')));
   const productById = new Map(products.map((p) => [s(p, 'id'), p]));
 
-  const incidentRows = await all(db, 'incident_reports', (q) =>
+  const incidentRowsAll = await all(db, 'incident_reports', (q) =>
     q.eq('organization_id', orgId).order('created_at', { ascending: false }),
   );
+  const incidentRows = incidentRowsAll.filter((incRow) => inScope(s(incRow, 'event_id')));
   const incidents: IncidentReport[] = incidentRows.map((i) => ({
     id: s(i, 'id'),
     eventId: s(i, 'event_id'),
@@ -314,9 +337,10 @@ export async function buildSnapshot(db: SupabaseClient, params: SnapshotParams):
     notes: s(i, 'notes'),
   }));
 
-  const taskRows = await all(db, 'event_tasks', (q) =>
+  const taskRowsAll = await all(db, 'event_tasks', (q) =>
     q.eq('organization_id', orgId).order('created_at', { ascending: false }),
   );
+  const taskRows = taskRowsAll.filter((taskRow) => inScope(s(taskRow, 'event_id')));
   const taskIds = taskRows.map((t) => s(t, 'id'));
   const assigneeRows = taskIds.length
     ? await all(db, 'event_task_assignees', (q) => q.in('task_id', taskIds))
@@ -377,7 +401,7 @@ export async function buildSnapshot(db: SupabaseClient, params: SnapshotParams):
     };
   });
 
-  const spaceRows = await all(db, 'event_spaces', (q) => q.eq('organization_id', orgId).order('created_at'));
+  const spaceRows = (await all(db, 'event_spaces', (q) => q.eq('organization_id', orgId).order('created_at'))).filter((spaceRow) => inScope(s(spaceRow, 'event_id')));
   const spaceIds = spaceRows.map((x) => s(x, 'id'));
   const spaceAssignRows = spaceIds.length
     ? await all(db, 'space_assignments', (q) => q.in('space_id', spaceIds))
@@ -386,9 +410,10 @@ export async function buildSnapshot(db: SupabaseClient, params: SnapshotParams):
     ? await all(db, 'space_connections', (q) => q.in('event_id', eventIds))
     : [];
 
-  const issueRows = await all(db, 'operational_issues', (q) =>
+  const issueRowsAll = await all(db, 'operational_issues', (q) =>
     q.eq('organization_id', orgId).order('created_at', { ascending: false }),
   );
+  const issueRows = issueRowsAll.filter((issueRow) => inScope(s(issueRow, 'event_id')));
   const issueIds = issueRows.map((i) => s(i, 'id'));
   const issueCommentRows = issueIds.length
     ? await all(db, 'issue_comments', (q) => q.in('issue_id', issueIds).order('created_at'))
@@ -424,9 +449,10 @@ export async function buildSnapshot(db: SupabaseClient, params: SnapshotParams):
     updatedAt: iso(i, 'updated_at'),
   }));
 
-  const convRows = await all(db, 'team_conversations', (q) =>
+  const convRowsAll = await all(db, 'team_conversations', (q) =>
     q.eq('organization_id', orgId).order('created_at', { ascending: false }),
   );
+  const convRows = convRowsAll.filter((convRow) => inScope(s(convRow, 'event_id')));
   const convIds = convRows.map((c) => s(c, 'id'));
   const convMemberRows = convIds.length
     ? await all(db, 'conversation_members', (q) => q.in('conversation_id', convIds))
@@ -465,9 +491,10 @@ export async function buildSnapshot(db: SupabaseClient, params: SnapshotParams):
     };
   });
 
-  const announcementRows = await all(db, 'announcements', (q) =>
+  const announcementRowsAll = await all(db, 'announcements', (q) =>
     q.eq('organization_id', orgId).order('created_at', { ascending: false }).limit(100),
   );
+  const announcementRows = announcementRowsAll.filter((annRow) => inScope(s(annRow, 'event_id')));
   const announcements: EventAnnouncement[] = announcementRows.map((a) => ({
     id: s(a, 'id'),
     eventId: s(a, 'event_id'),
@@ -481,9 +508,39 @@ export async function buildSnapshot(db: SupabaseClient, params: SnapshotParams):
     readByIds: arr<string>(a.read_by_ids),
   }));
 
-  const auditRows = await all(db, 'audit_logs', (q) =>
+  // Invitations are management-only visibility (owner/manager actors).
+  const invitationRowsAll =
+    actorRole === 'owner' || actorRole === 'manager'
+      ? await all(db, 'invitations', (q) =>
+          q.eq('organization_id', orgId).order('created_at', { ascending: false }).limit(100),
+        )
+      : [];
+  const invitations: InvitationRecord[] = invitationRowsAll.map((inv) => {
+    const expiresAt = iso(inv, 'expires_at');
+    return {
+      id: s(inv, 'id'),
+      organizationId: s(inv, 'organization_id'),
+      eventId: s(inv, 'event_id') || undefined,
+      email: s(inv, 'email'),
+      role: s(inv, 'role') as Role,
+      eventRole: s(inv, 'event_role') ? (s(inv, 'event_role') as Role) : undefined,
+      status: inv.accepted_at
+        ? ('Accepted' as const)
+        : inv.revoked_at
+          ? ('Revoked' as const)
+          : new Date(expiresAt).getTime() < Date.now()
+            ? ('Expired' as const)
+            : ('Pending' as const),
+      expiresAt,
+      createdAt: iso(inv, 'created_at'),
+      invitedByName: memberName(s(inv, 'invited_by')),
+    };
+  });
+
+  const auditRowsAll = await all(db, 'audit_logs', (q) =>
     q.eq('organization_id', orgId).order('created_at', { ascending: false }).limit(200),
   );
+  const auditRows = auditRowsAll.filter((auditRow) => inScope(s(auditRow, 'event_id')));
   const validEntityTypes: AuditLogEntry['entityType'][] = [
     'task', 'announcement', 'profile', 'assignment', 'security', 'space', 'issue',
     'message', 'order', 'payment', 'cash', 'stock', 'event', 'team', 'product', 'bar', 'closure',
@@ -502,9 +559,10 @@ export async function buildSnapshot(db: SupabaseClient, params: SnapshotParams):
     createdAt: iso(a, 'created_at'),
   }));
 
-  const notifRows = await all(db, 'notifications', (q) =>
+  const notifRowsAll = await all(db, 'notifications', (q) =>
     q.eq('organization_id', orgId).order('created_at', { ascending: false }).limit(100),
   );
+  const notifRows = notifRowsAll.filter((notifRow) => !s(notifRow, 'event_id') || inScope(s(notifRow, 'event_id')));
   const notifIds = notifRows.map((x) => s(x, 'id'));
   const notifReadRows = notifIds.length
     ? await all(db, 'notification_reads', (q) => q.in('notification_id', notifIds))
@@ -690,6 +748,7 @@ export async function buildSnapshot(db: SupabaseClient, params: SnapshotParams):
     messages,
     announcements,
     auditLogs,
+    invitations,
     staffPreferences,
     rolePreferences,
     managerDelegation,

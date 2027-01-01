@@ -40,6 +40,19 @@ export default function LoginPage() {
     }
     const next = new URLSearchParams(window.location.search).get('next');
     const dest = next && next.startsWith('/') && !next.startsWith('//') ? next : '/app';
+    // Role/context redirect (P1): prefetch the session snapshot so the workspace
+    // opens on the member's own organization/event/role (server derives all three).
+    try {
+      const stateRes = await fetch('/api/state', { cache: 'no-store' });
+      if (stateRes.ok) {
+        const payload = (await stateRes.json()) as { state?: { activeOrganizationId?: string; activeEventId?: string; activeMemberId?: string } };
+        if (payload.state?.activeMemberId) window.localStorage.setItem('averon_actor_v1', payload.state.activeMemberId);
+        if (payload.state?.activeOrganizationId) window.localStorage.setItem('averon_org_v1', payload.state.activeOrganizationId);
+        if (payload.state?.activeEventId) window.localStorage.setItem('averon_event_v1', payload.state.activeEventId);
+      }
+    } catch {
+      // Workspace load will retry the snapshot; redirect still proceeds.
+    }
     window.location.href = dest;
   };
 

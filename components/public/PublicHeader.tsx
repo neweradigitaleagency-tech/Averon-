@@ -1,14 +1,42 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { AveronLogo } from '@/components/brand/AveronLogo';
+import { createClient } from '@/lib/supabase/client';
 import { COPY, persistLocale, type Locale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 export function PublicHeader({ locale }: { locale: Locale }) {
   const router = useRouter();
   const t = COPY[locale].public;
+  const [supabase] = useState(() => createClient());
+  const [sessionEmail, setSessionEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (active) setSessionEmail(data.session?.user?.email ?? null);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSessionEmail(session?.user?.email ?? null);
+    });
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [supabase]);
+
+  const onSignOut = async () => {
+    try {
+      await supabase.auth.signOut({ scope: 'global' });
+    } catch {
+      // already signed out — refresh below still clears the chip
+    }
+    setSessionEmail(null);
+    router.refresh();
+  };
 
   const switchLocale = (next: Locale) => {
     persistLocale(next);
@@ -51,18 +79,41 @@ export function PublicHeader({ locale }: { locale: Locale }) {
               </button>
             ))}
           </div>
-          <Link
-            href="/login"
-            className="inline-flex min-h-[44px] items-center rounded-xl px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            {t.navLogin}
-          </Link>
-          <Link
-            href="/signup"
-            className="inline-flex min-h-[44px] items-center rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white transition-transform hover:bg-slate-800 active:scale-[0.97] dark:bg-emerald-600 dark:hover:bg-emerald-500"
-          >
-            {t.navGetStarted}
-          </Link>
+          {sessionEmail ? (
+            <>
+              <span className="hidden max-w-[180px] truncate text-sm text-slate-500 lg:inline dark:text-slate-400" title={sessionEmail}>
+                {sessionEmail}
+              </span>
+              <Link
+                href="/app"
+                className="inline-flex min-h-[44px] items-center rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white transition-transform hover:bg-slate-800 active:scale-[0.97] dark:bg-emerald-600 dark:hover:bg-emerald-500"
+              >
+                {locale === 'fr' ? 'Ouvrir Averon' : 'Open Averon'}
+              </Link>
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="inline-flex min-h-[44px] items-center rounded-xl px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                {locale === 'fr' ? 'Se déconnecter' : 'Sign out'}
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="inline-flex min-h-[44px] items-center rounded-xl px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                {t.navLogin}
+              </Link>
+              <Link
+                href="/signup"
+                className="inline-flex min-h-[44px] items-center rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white transition-transform hover:bg-slate-800 active:scale-[0.97] dark:bg-emerald-600 dark:hover:bg-emerald-500"
+              >
+                {t.navGetStarted}
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </header>
