@@ -37,6 +37,12 @@ export interface OrganizationRecord {
   name: string;
   /** Single source of truth for ownership (P1/ADR-001); membership role mirrors it. */
   ownerMemberId?: string;
+  organizationType?: string;
+  country?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  timezone?: string;
+  onboardingCompletedAt?: string;
 }
 
 export type StaffAssignmentCategory =
@@ -218,6 +224,7 @@ export interface TeamMember {
   assignedBarId?: string;
   staffCategories?: StaffAssignmentCategory[];
   dutyStatus?: DutyStatus;
+  onboardingStatus?: 'pending' | 'in_progress' | 'completed' | 'not_required';
   status: 'Active' | 'On Break' | 'Offline';
   ordersHandled: number;
   avgSpeedSeconds: number;

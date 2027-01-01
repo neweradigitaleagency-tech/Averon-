@@ -72,6 +72,10 @@ export interface BootstrapOrganizationInput {
   venue?: string;
   dateLabel?: string;
   targetRevenue?: number;
+  organizationType?: string;
+  country?: string;
+  contactEmail?: string;
+  contactPhone?: string;
 }
 
 interface AveronContextValue {
@@ -96,6 +100,17 @@ interface AveronContextValue {
   transferOwnership: (organizationId: string, targetMemberId: string) => void;
   createInvitation: (input: { email: string; role: Role; eventId?: string; eventRole?: Role }) => void;
   revokeInvitation: (invitationId: string) => void;
+  resendInvitation: (invitationId: string) => void;
+  updateOrganization: (input: {
+    organizationId?: string;
+    name?: string;
+    organizationType?: string;
+    country?: string;
+    contactEmail?: string;
+    contactPhone?: string;
+    timezone?: string;
+  }) => void;
+  updateOnboardingStatus: (status: 'pending' | 'in_progress' | 'completed') => void;
 
   setActiveRole: (role: Role) => void;
   setActiveMemberId: (memberId: string) => void;
@@ -1404,6 +1419,77 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
     [dispatch],
   );
 
+  const updateOrganization = useCallback(
+    (input: {
+      organizationId?: string;
+      name?: string;
+      organizationType?: string;
+      country?: string;
+      contactEmail?: string;
+      contactPhone?: string;
+      timezone?: string;
+    }) => {
+      const organizationId = input.organizationId ?? stateRef.current.activeOrganizationId;
+      dispatch('updateOrganization', { organizationId, ...input }, 'Update organization', (prev) => ({
+        ...prev,
+        organizations: prev.organizations.map((o) =>
+          o.id === organizationId
+            ? {
+                ...o,
+                ...(input.name !== undefined ? { name: input.name } : {}),
+                ...(input.organizationType !== undefined ? { organizationType: input.organizationType } : {}),
+                ...(input.country !== undefined ? { country: input.country } : {}),
+                ...(input.contactEmail !== undefined ? { contactEmail: input.contactEmail } : {}),
+                ...(input.contactPhone !== undefined ? { contactPhone: input.contactPhone } : {}),
+                ...(input.timezone !== undefined ? { timezone: input.timezone } : {}),
+              }
+            : o,
+        ),
+      }));
+    },
+    [dispatch],
+  );
+
+  const updateOnboardingStatus = useCallback(
+    (status: 'pending' | 'in_progress' | 'completed') => {
+      const actor = getActorMember();
+      dispatch('updateOnboardingStatus', { status }, 'Update onboarding progress', (prev) => ({
+        ...prev,
+        team: prev.team.map((m) => (actor && m.id === actor.id ? { ...m, onboardingStatus: status } : m)),
+        organizations:
+          status === 'completed' && actor
+            ? prev.organizations.map((o) =>
+                o.ownerMemberId === actor.id ? { ...o, onboardingCompletedAt: o.onboardingCompletedAt ?? new Date().toISOString() } : o,
+              )
+            : prev.organizations,
+      }));
+    },
+    [dispatch, getActorMember],
+  );
+
+  const resendInvitation = useCallback(
+    (invitationId: string) => {
+      dispatch(
+        'resendInvitation',
+        {
+          invitationId,
+          appUrl: typeof window !== 'undefined' ? window.location.origin : undefined,
+          lang: locale,
+        },
+        'Resend invitation',
+        (prev) => ({
+          ...prev,
+          invitations: prev.invitations.map((inv) =>
+            inv.id === invitationId
+              ? { ...inv, status: 'Pending' as const, expiresAt: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString() }
+              : inv,
+          ),
+        }),
+      );
+    },
+    [dispatch, locale],
+  );
+
   const addTeamMember = useCallback(
     (name: string, email: string, role: Role, barId?: string) => {
       const st = stateRef.current;
@@ -2244,6 +2330,9 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
       transferOwnership,
       createInvitation,
       revokeInvitation,
+      resendInvitation,
+      updateOrganization,
+      updateOnboardingStatus,
       setActiveRole,
       setActiveMemberId,
       setActiveOrganizationId,
@@ -2317,6 +2406,7 @@ export function AveronProvider({ children }: { children: React.ReactNode }) {
       state, hydrated, backendReady, backendEmpty, browserOnline, effectiveOnline, isSyncing, simulateOffline,
       setSimulateOffline, toasts, dismissToast, pushToast, syncNow, resetDemoData, bootstrapOrganization,
       sessionUser, signOut, backendError, transferOwnership, createInvitation, revokeInvitation,
+      resendInvitation, updateOrganization, updateOnboardingStatus,
       setActiveRole, setActiveMemberId, setActiveOrganizationId, setActiveEventId, createOrder, retryOrderPayment, confirmOrderPayment,
       requestOrderRefund, authorizeOrderRefund, cancelOrder, validateTicketPickup, openCashSession,
       recordCashMovement, closeCashSession, acceptOrder, startOrderPrep, markOrderReady, reportProductStock,

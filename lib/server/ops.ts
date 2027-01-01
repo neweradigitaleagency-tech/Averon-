@@ -291,7 +291,16 @@ export async function dispatchOperation(
     if (sessionActor) {
       ownerMemberId = sessionActor.id;
       ownerName = sessionActor.name;
-      org = await insertRow(db, 'organizations', { name: orgName, owner_member_id: ownerMemberId });
+      // Atomic bootstrap (stabilization foundation): org + owner + membership
+      // in one transaction; the RPC also writes the creation audit row.
+      org = (await rpc(db, 'create_organization_atomic', {
+        p_actor_id: sessionActor.id,
+        p_name: orgName,
+        p_type: optString(p.organizationType, 80),
+        p_country: optString(p.country, 80),
+        p_contact_email: optString(p.contactEmail, 200),
+        p_contact_phone: optString(p.contactPhone, 40),
+      })) as Row;
     } else {
       // P0 containment retained for demo mode: open org creation stays disabled
       // unless the deployment explicitly opts in (local dev / first-org setup).
@@ -300,7 +309,13 @@ export async function dispatchOperation(
       }
       ownerName = reqString(p.ownerName, 'ownerName', 120);
       const ownerEmail = reqString(p.ownerEmail, 'ownerEmail', 200);
-      org = await insertRow(db, 'organizations', { name: orgName });
+      org = await insertRow(db, 'organizations', {
+        name: orgName,
+        organization_type: optString(p.organizationType, 80),
+        country: optString(p.country, 80),
+        contact_email: optString(p.contactEmail, 200),
+        contact_phone: optString(p.contactPhone, 40),
+      });
       const { data: existing } = await db.from('app_members').select('*').eq('email', ownerEmail).maybeSingle();
       const member = existing
         ? (existing as Row)
@@ -310,6 +325,7 @@ export async function dispatchOperation(
             phone: optString(p.ownerPhone, 40),
             role: 'owner',
             duty_status: 'On Duty',
+            onboarding_status: 'in_progress',
           });
       ownerMemberId = str(member, 'id');
       ownerName = str(member, 'full_name') || ownerName;
@@ -334,8 +350,11 @@ export async function dispatchOperation(
         .from('event_memberships')
         .upsert({ event_id: eventId, member_id: ownerMemberId, role: 'owner' }, { onConflict: 'event_id,member_id' });
     }
-    await audit(db, str(org, 'id'), eventId, ownerMemberId, ownerName, 'owner',
-      'organization.created', 'organization', 'team', str(org, 'id'), `Organization ${orgName} created by ${ownerName}`);
+    if (!sessionActor) {
+      // Session path is audited inside create_organization_atomic.
+      await audit(db, str(org, 'id'), eventId, ownerMemberId, ownerName, 'owner',
+        'organization.created', 'organization', 'team', str(org, 'id'), `Organization ${orgName} created by ${ownerName}`);
+    }
     return { organizationId: org.id, eventId, memberId: ownerMemberId };
   }
 
@@ -645,6 +664,73 @@ export async function dispatchOperation(
       await audit(db, orgId, str(invitation, 'event_id') || null, actor.id, actor.name, actorOrgRole,
         'invitation.revoked', 'invitation', 'team', str(invitation, 'id'), `Invitation revoked for ${str(invitation, 'email')}`);
       return updated;
+    }
+    case 'updateOrganization': {
+      const orgId = reqUuid(p.organizationId, 'organizationId');
+      await requireOrgRole(db, orgId, actor.id, ['owner']);
+      const patch: Record<string, unknown> = {};
+      if ('name' in p) patch.name = reqString(p.name, 'name', 200);
+      if ('organizationType' in p) patch.organization_type = optString(p.organizationType, 80);
+      if ('country' in p) patch.country = optString(p.country, 80);
+      if ('contactEmail' in p) {
+        const v = optString(p.contactEmail, 200);
+        if (v && !v.includes('@')) throw badRequest('invalid contact email');
+        patch.contact_email = v;
+      }
+      if ('contactPhone' in p) patch.contact_phone = optString(p.contactPhone, 40);
+      if ('timezone' in p) patch.timezone = optString(p.timezone, 60) ?? 'Africa/Dakar';
+      if (Object.keys(patch).length === 0) throw badRequest('no organization fields to update');
+      const updated = await patchRow(db, 'organizations', orgId, patch);
+      await audit(db, orgId, null, actor.id, actor.name, 'owner', 'organization.updated', 'organization', 'team', orgId, 'Organization settings updated');
+      return updated;
+    }
+    case 'updateOnboardingStatus': {
+      const status = reqEnum(p.status, ['pending', 'in_progress', 'completed'], 'status');
+      if (status === 'completed') {
+        const { data: ms } = await db.from('organization_memberships').select('organization_id').eq('member_id', actor.id).limit(1);
+        const { data: ems } = await db.from('event_memberships').select('event_id').eq('member_id', actor.id).limit(1);
+        if (((ms ?? []) as unknown[]).length === 0 && ((ems ?? []) as unknown[]).length === 0) {
+          throw badRequest('onboarding requires an organization membership');
+        }
+      }
+      const updated = await patchRow(db, 'app_members', actor.id, { onboarding_status: status });
+      if (status === 'completed') {
+        await db
+          .from('organizations')
+          .update({ onboarding_completed_at: new Date().toISOString() })
+          .eq('owner_member_id', actor.id)
+          .is('onboarding_completed_at', null);
+      }
+      return updated;
+    }
+    case 'resendInvitation': {
+      const invitation = await one(db, 'invitations', reqUuid(p.invitationId, 'invitationId'));
+      const orgId = str(invitation, 'organization_id');
+      const actorOrgRole = await requireOrgRole(db, orgId, actor.id, ['owner', 'manager']);
+      if (invitation.accepted_at) throw conflict('invitation already accepted');
+      const appUrl = optString(p.appUrl, 300);
+      if (!appUrl || !/^https?:\/\//.test(appUrl)) throw badRequest('appUrl is required');
+      if (!process.env.RESEND_API_KEY) throw badRequest('RESEND_API_KEY is not configured on the server');
+      const org = await one(db, 'organizations', orgId);
+      const token = randomBytes(32).toString('hex');
+      const tokenHash = createHash('sha256').update(token).digest('hex');
+      const expiresAt = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
+      await patchRow(db, 'invitations', str(invitation, 'id'), {
+        token_hash: tokenHash,
+        expires_at: expiresAt,
+        revoked_at: null,
+      });
+      await sendInvitationEmail({
+        to: str(invitation, 'email'),
+        organizationName: str(org, 'name'),
+        inviterName: actor.name,
+        token,
+        appUrl,
+        lang: p.lang === 'fr' ? 'fr' : 'en',
+      });
+      await audit(db, orgId, str(invitation, 'event_id') || null, actor.id, actor.name, actorOrgRole,
+        'invitation.resent', 'invitation', 'team', str(invitation, 'id'), `Invitation resent to ${str(invitation, 'email')}`);
+      return { id: str(invitation, 'id'), expiresAt };
     }
     case 'updateMemberProfile': {
       const memberId = reqUuid(p.memberId ?? actor.id, 'memberId');

@@ -568,4 +568,53 @@ begin
   raise notice 'PASS 14 invitations lifecycle (accept once, expired/revoked/mismatch rejected)';
 end $$;
 
+-- 15. Stabilization foundation: atomic org bootstrap, currency defaults,
+--     member-escalation guard, onboarding status transitions.
+do $$
+declare
+  v_org uuid := '11111111-1111-1111-1111-111111111111';
+  v_owner uuid := 'a0000000-0000-0000-0000-000000000001';
+  v_cashier uuid := 'a0000000-0000-0000-0000-000000000003';
+  v_new_member uuid := 'c0000000-0000-0000-0000-000000000015';
+  v_new_org_id uuid; v_result jsonb; v_status text; v_count int;
+  v_event2 uuid := '22222222-2222-2222-2222-222222222223';
+  v_prod2 uuid := '44444444-4444-4444-4444-444444444449';
+begin
+  perform set_config('averon.actor_auth_id', '', false);
+  insert into public.app_members(id, full_name, email, role, onboarding_status)
+  values (v_new_member, 'Atomic Founder', 'atomic@test.invalid', 'staff', 'pending')
+  on conflict (id) do nothing;
+  v_result := public.create_organization_atomic(v_new_member, 'Atomic Org', 'Venue', 'SN', 'atomic@test.invalid', '+221770000000');
+  v_new_org_id := (v_result->>'id')::uuid;
+  if v_new_org_id is null then raise exception 'ASSERT 15a atomic org creation returned no id'; end if;
+  select count(*) into v_count from public.organization_memberships
+    where organization_id = v_new_org_id and member_id = v_new_member and role = 'owner';
+  if v_count <> 1 then raise exception 'ASSERT 15b owner membership missing'; end if;
+  select onboarding_status into v_status from public.app_members where id = v_new_member;
+  if v_status <> 'in_progress' then raise exception 'ASSERT 15c onboarding_status=% expected in_progress', v_status; end if;
+  if (v_result->>'owner_member_id')::uuid <> v_new_member then raise exception 'ASSERT 15d owner_member_id mismatch'; end if;
+
+  -- currency defaults on new orders/payments (event 2 from section 13, owner actor)
+  v_result := public.create_order(v_owner, gen_random_uuid(), v_event2,
+    jsonb_build_array(jsonb_build_object('product_id', v_prod2, 'qty', 1)), 0, null, 'Cash', null, null);
+  if (v_result->>'currency') is distinct from 'XOF' then raise exception 'ASSERT 15e order currency=%', v_result->>'currency'; end if;
+  select count(*) into v_count from public.payments p
+    join public.orders o on o.id = p.order_id
+    where o.id = (v_result->>'id')::uuid and p.kind = 'Sale' and p.currency = 'XOF';
+  if v_count <> 1 then raise exception 'ASSERT 15f payment currency missing'; end if;
+
+  -- member guard: cashier (authenticated session) cannot escalate own role via direct update
+  perform set_config('averon.actor_auth_id', 'b0000000-0000-0000-0000-000000000003', false);
+  set local role authenticated;
+  begin
+    update public.app_members set role = 'owner' where id = v_cashier;
+    raise exception 'ASSERT 15g self role escalation unexpectedly succeeded';
+  exception when others then
+    if sqlerrm not like '%cannot change your own role%' then raise; end if;
+  end;
+  reset role;
+  perform set_config('averon.actor_auth_id', '', false);
+  raise notice 'PASS 15 stabilization foundation (atomic org, currency, guard)';
+end $$;
+
 select 'ALL DB ASSERTIONS PASSED' as result;
