@@ -44,7 +44,7 @@ const getServerDarkSnapshot = () => false;
 
 function AveronWorkspaceRouter() {
   const router = useRouter();
-  const { state, hydrated, pendingDeepLink, locale, sessionUser, backendError, signOut, syncNow } = useAveron();
+  const { state, hydrated, pendingDeepLink, locale, sessionUser, backendError, backendEmpty, signOut, syncNow } = useAveron();
   const [tabByRole, setTabByRole] = useState<Record<Role, string>>(DEFAULT_TAB_BY_ROLE);
   const isDark = useSyncExternalStore(
     subscribeDarkClass,
@@ -53,16 +53,19 @@ function AveronWorkspaceRouter() {
   );
 
   const activeMember = state.team.find((m) => m.id === state.activeMemberId);
+  const needsOnboarding =
+    hydrated &&
+    Boolean(sessionUser) &&
+    !backendError &&
+    (backendEmpty ||
+      state.organizations.length === 0 ||
+      Boolean(activeMember?.onboardingStatus && activeMember.onboardingStatus !== 'completed'));
+
   useEffect(() => {
-    if (
-      hydrated &&
-      sessionUser &&
-      activeMember?.onboardingStatus &&
-      activeMember.onboardingStatus !== 'completed'
-    ) {
+    if (needsOnboarding) {
       router.replace('/app/onboarding');
     }
-  }, [hydrated, sessionUser, activeMember?.onboardingStatus, router]);
+  }, [needsOnboarding, router]);
 
   const activeTab = tabByRole[state.activeRole] || DEFAULT_TAB_BY_ROLE[state.activeRole];
   const setActiveTab = (tab: string) => {
