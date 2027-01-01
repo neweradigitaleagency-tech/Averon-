@@ -47,12 +47,34 @@ export async function resolveSessionActor(db: SupabaseClient): Promise<SessionAc
       : typeof metadata.name === 'string'
         ? metadata.name
         : null;
-  const { data: memberId, error } = await db.rpc('link_member_for_auth_user', {
+  const { data: rpcMemberId, error } = await db.rpc('link_member_for_auth_user', {
     p_auth_user_id: user.id,
     p_email: user.email ?? null,
     p_full_name: fullName,
   });
-  if (error) throw toApiError(error);
+  let memberId = rpcMemberId as string | null;
+  if (error) {
+    if (error.code === '23505') {
+      const { data: byAuth } = await db
+        .from('app_members')
+        .select('id')
+        .eq('auth_user_id', user.id)
+        .maybeSingle();
+      if (byAuth?.id) {
+        memberId = String(byAuth.id);
+      } else if (user.email) {
+        const { data: byEmail } = await db
+          .from('app_members')
+          .select('id')
+          .ilike('email', user.email)
+          .maybeSingle();
+        if (byEmail?.id) {
+          memberId = String(byEmail.id);
+        }
+      }
+    }
+    if (!memberId) throw toApiError(error);
+  }
   const { data: member, error: memberError } = await db
     .from('app_members')
     .select('*')
