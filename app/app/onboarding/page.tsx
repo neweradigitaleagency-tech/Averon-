@@ -18,6 +18,7 @@ function OnboardingWizard() {
     hydrated,
     backendReady,
     sessionUser,
+    toasts,
     bootstrapOrganization,
     createEvent,
     activateEvent,
@@ -73,6 +74,7 @@ function OnboardingWizard() {
   const [contactEmail, setContactEmail] = useState(sessionUser?.email ?? '');
   const [contactPhone, setContactPhone] = useState('');
   const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   // Step 2 fields
   const [eventName, setEventName] = useState('');
   const [venue, setVenue] = useState('');
@@ -112,6 +114,7 @@ function OnboardingWizard() {
     e.preventDefault();
     if (!orgName.trim()) return;
     setCreating(true);
+    setCreateError(null);
     const ok = await bootstrapOrganization({
       organizationName: orgName.trim(),
       ownerName: me?.name ?? sessionUser?.email ?? 'Owner',
@@ -123,7 +126,13 @@ function OnboardingWizard() {
     });
     setCreating(false);
     if (!ok) {
-      window.alert(fr ? 'La création a échoué. Vérifiez la connexion puis réessayez.' : 'Creation failed. Check the connection and retry.');
+      const lastErr = [...toasts].reverse().find((t) => t.tone === 'error');
+      setCreateError(
+        lastErr?.description ||
+          (fr
+            ? 'La création a échoué. Vérifiez la connexion ou les logs serveur puis réessayez.'
+            : 'Creation failed. Check your connection or server error and retry.'),
+      );
     }
   };
 
