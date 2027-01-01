@@ -33,3 +33,10 @@ Authenticated flows (signup → confirmation → onboarding bootstrap → POS) w
 ## Rollback
 
 Previous production deployment (2026-12-30 build) remains available in Vercel → Deployments → Promote/rollback. Code rollback point: `5d1dea7` baseline, `e9a2961` current. Database: migrations to date are additive/hardening only; rolling back code without DB changes is supported by the P0 containment gates (APIs fail closed if envs are removed).
+
+## Redeploy — OAuth callback fix (2027-01-01, commit `7c11f15`)
+
+- Deployment `dpl_2dMxcTxFa3k84VKz5SGobLdJn1D3`, aliased to https://averon-rho-six.vercel.app.
+- Pre-deploy gate: live probe confirmed `invitations` table + `accept_invitation`/`transfer_ownership`/`link_member_for_auth_user` RPCs present (operator had pushed isolation + invitations migrations).
+- Anonymous production smoke: `/`, `/features`, `/pricing`, `/login` → 200 (hero + Google button present); `/app` → 307 `/login?next=/app`; `/api/state` → 401; `/auth/callback?code=fake` → 307 `/login?error=auth_callback_failed`.
+- Regression record: `AUTH_REGRESSION_AUDIT.md`. Gmail end-to-end additionally requires the Google provider enabled in the hosted Supabase Dashboard (operator step).
