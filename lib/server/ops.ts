@@ -227,6 +227,12 @@ export async function dispatchOperation(db: SupabaseClient, op: ClientOp): Promi
 
   // ----- bootstrap (the only actor-less operation) -----
   if (type === 'bootstrapOrganization') {
+    // P0 containment: open org creation is disabled unless the deployment
+    // explicitly opts in (local dev / one-time first-org setup). Authenticated
+    // org creation replaces this in P1/P3.
+    if (process.env.ALLOW_OPEN_BOOTSTRAP !== 'true') {
+      throw forbidden('Open bootstrap disabled (set ALLOW_OPEN_BOOTSTRAP=true only for trusted first-org setup)');
+    }
     const orgName = reqString(p.organizationName, 'organizationName', 200);
     const ownerName = reqString(p.ownerName, 'ownerName', 120);
     const ownerEmail = reqString(p.ownerEmail, 'ownerEmail', 200);

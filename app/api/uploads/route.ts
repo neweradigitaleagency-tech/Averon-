@@ -14,6 +14,11 @@ const ALLOWED_MIME = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gi
  * stores through the normal entity operations (product/space/avatar images).
  */
 export async function POST(req: NextRequest) {
+  // P0 containment: identity is not yet session-verified (P1), so the upload
+  // gate is opt-in per environment. Clients fall back to local data URLs.
+  if (process.env.ALLOW_UPLOADS !== 'true') {
+    return NextResponse.json({ error: 'Uploads disabled (set ALLOW_UPLOADS=true in trusted environments)' }, { status: 503 });
+  }
   let body: { actorId?: unknown; fileName?: unknown; mimeType?: unknown; dataBase64?: unknown; maxMb?: unknown };
   try {
     body = await req.json();

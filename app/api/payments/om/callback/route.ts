@@ -13,6 +13,16 @@ export const dynamic = 'force-dynamic';
  * references via /api/ops remain the operational path until then).
  */
 export async function POST(req: NextRequest) {
+  // P0 containment (PUBLIC_PLATFORM_AUDIT §5): provider signature verification
+  // does not exist yet, so this endpoint is DISABLED unless explicitly enabled
+  // in a trusted environment. Cashier-confirmed references via /api/ops remain
+  // the operational path. Re-enable only with signature verification (P6).
+  if (process.env.OM_CALLBACK_ENABLED !== 'true') {
+    return NextResponse.json(
+      { error: 'Orange Money callback disabled (provider signature verification not configured)' },
+      { status: 503 },
+    );
+  }
   let body: { reference?: unknown; status?: unknown };
   try {
     body = await req.json();
