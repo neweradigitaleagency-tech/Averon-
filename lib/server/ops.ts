@@ -661,6 +661,108 @@ export async function dispatchOperation(
         expiresAt: str(invitation, 'expires_at'),
       };
     }
+    case 'bulkCreateInvitations': {
+      const orgId = reqUuid(p.organizationId, 'organizationId');
+      const actorOrgRole = await requireOrgRole(db, actor.id, orgId, ['owner', 'manager']);
+      const eventId = optUuid(p.eventId);
+      if (eventId) {
+        const ev = await one(db, 'events', eventId);
+        if (str(ev, 'organization_id') !== orgId) throw badRequest('event does not belong to organization');
+      }
+      const appUrl = optString(p.appUrl, 300);
+      if (!appUrl || !/^https?:\/\//.test(appUrl)) throw badRequest('appUrl is required');
+      const org = await one(db, 'organizations', orgId);
+      const rawRecipients = Array.isArray(p.recipients) ? p.recipients : [];
+      if (rawRecipients.length === 0) throw badRequest('recipients array is required');
+      if (rawRecipients.length > 200) throw badRequest('maximum 200 recipients per batch');
+
+      const { data: orgMemberships } = await db
+        .from('organization_memberships')
+        .select('member_id')
+        .eq('organization_id', orgId);
+      const memberIds = (orgMemberships ?? []).map((m) => String((m as Row).member_id));
+      const existingMemberEmails = new Set<string>();
+      if (memberIds.length > 0) {
+        const { data: members } = await db.from('app_members').select('email').in('id', memberIds);
+        for (const m of members ?? []) {
+          const em = (m as Row).email;
+          if (typeof em === 'string' && em) existingMemberEmails.add(em.toLowerCase());
+        }
+      }
+
+      const seen = new Set<string>();
+      const results: Array<{ email: string; role: string; status: 'sent' | 'already_member' | 'duplicate' | 'invalid_email' | 'failed'; error?: string }> = [];
+
+      for (const item of rawRecipients) {
+        const rec = (item ?? {}) as Record<string, unknown>;
+        const rawEmail = typeof rec.email === 'string' ? rec.email.trim().toLowerCase() : '';
+        const role = typeof rec.role === 'string' && ['manager', 'cashier', 'bartender', 'staff'].includes(rec.role)
+          ? rec.role
+          : 'staff';
+        if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+          results.push({ email: rawEmail, role, status: 'invalid_email', error: 'Invalid email' });
+          continue;
+        }
+        if (seen.has(rawEmail)) {
+          results.push({ email: rawEmail, role, status: 'duplicate' });
+          continue;
+        }
+        seen.add(rawEmail);
+        if (existingMemberEmails.has(rawEmail)) {
+          results.push({ email: rawEmail, role, status: 'already_member' });
+          continue;
+        }
+        try {
+          const token = randomBytes(32).toString('hex');
+          const tokenHash = createHash('sha256').update(token).digest('hex');
+          const { data: existingPending } = await db
+            .from('invitations')
+            .select('id')
+            .eq('organization_id', orgId)
+            .ilike('email', rawEmail)
+            .is('accepted_at', null)
+            .is('revoked_at', null)
+            .maybeSingle();
+          if (existingPending) {
+            await patchRow(db, 'invitations', str(existingPending as Row, 'id'), {
+              event_id: eventId,
+              role,
+              token_hash: tokenHash,
+              invited_by: actor.id,
+              expires_at: new Date(Date.now() + 7 * 86400_000).toISOString(),
+            });
+          } else {
+            await insertRow(db, 'invitations', {
+              organization_id: orgId,
+              event_id: eventId,
+              email: rawEmail,
+              role,
+              token_hash: tokenHash,
+              invited_by: actor.id,
+            });
+          }
+          await sendInvitationEmail(db, {
+            to: rawEmail,
+            organizationName: str(org, 'name'),
+            inviterName: actor.name,
+            token,
+            appUrl,
+            lang: p.lang === 'fr' ? 'fr' : 'en',
+          });
+          results.push({ email: rawEmail, role, status: 'sent' });
+        } catch (err) {
+          results.push({
+            email: rawEmail,
+            role,
+            status: 'failed',
+            error: err instanceof Error ? err.message : 'Failed',
+          });
+        }
+      }
+      await audit(db, orgId, eventId, actor.id, actor.name, actorOrgRole, 'invitation.bulk_created', 'invitation', 'team',
+        orgId, `Bulk invitations processed (${results.filter((r) => r.status === 'sent').length}/${results.length} sent)`);
+      return { results };
+    }
     case 'revokeInvitation': {
       const invitation = await one(db, 'invitations', reqUuid(p.invitationId, 'invitationId'));
       const orgId = str(invitation, 'organization_id');

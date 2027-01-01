@@ -53,19 +53,11 @@ function AveronWorkspaceRouter() {
   );
 
   const activeMember = state.team.find((m) => m.id === state.activeMemberId);
-  const needsOnboarding =
+  const isMyWorkshop =
     hydrated &&
     Boolean(sessionUser) &&
     !backendError &&
-    (backendEmpty ||
-      state.organizations.length === 0 ||
-      Boolean(activeMember?.onboardingStatus && activeMember.onboardingStatus !== 'completed'));
-
-  useEffect(() => {
-    if (needsOnboarding) {
-      router.replace('/app/onboarding');
-    }
-  }, [needsOnboarding, router]);
+    (backendEmpty || state.organizations.length === 0 || !state.activeOrganizationId);
 
   const activeTab = tabByRole[state.activeRole] || DEFAULT_TAB_BY_ROLE[state.activeRole];
   const setActiveTab = (tab: string) => {
@@ -204,6 +196,47 @@ function AveronWorkspaceRouter() {
           onOpenOnboarding={() => router.push('/app/onboarding')}
         />
       );
+
+    if (isMyWorkshop) {
+      const fr = locale === 'fr';
+      return (
+        <div className="mx-auto max-w-4xl space-y-6 py-4">
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+            <p className="text-xs font-semibold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
+              My Workshop
+            </p>
+            <h2 className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">
+              {fr ? 'Votre espace personnel Averon' : 'Your personal Averon workspace'}
+            </h2>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+              {sessionUser?.email
+                ? fr
+                  ? `Connecté en tant que ${sessionUser.email}. Créez une organisation ou rejoignez-en une via une invitation.`
+                  : `Signed in as ${sessionUser.email}. Create an organization or join one via an invitation.`
+                : fr
+                  ? 'Créez une organisation ou rejoignez-en une via une invitation.'
+                  : 'Create an organization or join one via an invitation.'}
+            </p>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => router.push('/app/onboarding')}
+                className="inline-flex min-h-[44px] items-center rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+              >
+                {fr ? 'Créer une organisation' : 'Create Organization'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                className="inline-flex min-h-[44px] items-center rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                {fr ? 'Paramètres personnels' : 'Personal Settings'}
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
 
     switch (state.activeRole) {
       case 'owner':
