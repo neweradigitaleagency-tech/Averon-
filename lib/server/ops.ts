@@ -618,15 +618,32 @@ export async function dispatchOperation(
       const org = await one(db, 'organizations', orgId);
       const token = randomBytes(32).toString('hex');
       const tokenHash = createHash('sha256').update(token).digest('hex');
-      const invitation = await insertRow(db, 'invitations', {
-        organization_id: orgId,
-        event_id: eventId,
-        email,
-        role,
-        event_role: eventRole,
-        token_hash: tokenHash,
-        invited_by: actor.id,
-      });
+      const { data: existingPending } = await db
+        .from('invitations')
+        .select('*')
+        .eq('organization_id', orgId)
+        .ilike('email', email)
+        .is('accepted_at', null)
+        .is('revoked_at', null)
+        .maybeSingle();
+      const invitation = existingPending
+        ? await patchRow(db, 'invitations', str(existingPending as Row, 'id'), {
+            event_id: eventId,
+            role,
+            event_role: eventRole,
+            token_hash: tokenHash,
+            invited_by: actor.id,
+            expires_at: new Date(Date.now() + 7 * 86400_000).toISOString(),
+          })
+        : await insertRow(db, 'invitations', {
+            organization_id: orgId,
+            event_id: eventId,
+            email,
+            role,
+            event_role: eventRole,
+            token_hash: tokenHash,
+            invited_by: actor.id,
+          });
       await sendInvitationEmail(db, {
         to: email,
         organizationName: str(org, 'name'),
